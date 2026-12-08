@@ -3,7 +3,7 @@ import type {Backend, CatalogModel, CatalogPolicy} from '../catalog/types';
 import type {DeviceProfile} from '../device/types';
 import type {KeyValueStorage} from '../storage';
 
-import type {LoadShape} from './fit';
+import {dirtyBytesFor, weightsBytesFor, type LoadShape} from './fit';
 
 /**
  * Init fallback chain: full GPU -> fewer GPU layers -> CPU -> CPU with the
@@ -68,6 +68,61 @@ export function reducedGpuLayers(
   return Math.min(scaled, half);
 }
 
+/**
+ * Android: the largest context (halving down to the minimum) whose weights and
+ * working memory fit the memory that is free right now. The class context is
+ * picked from a share of total RAM; a phone full of other apps can have far
+ * less free, and Android then kills the app mid-answer (low memory).
+ */
+/** Share of free memory a load may plan for: answering needs more on top. */
+const ANDROID_FREE_SHARE = 0.85;
+
+function androidNeeds(
+  model: CatalogModel,
+  shape: LoadShape,
+  policy: CatalogPolicy,
+  contextSize: number,
+): number {
+  return (
+    (weightsBytesFor(model, {...shape, vision: false}) +
+      dirtyBytesFor(model, {contextSize, vision: false}, policy)) *
+    policy.android.overheadFactor
+  );
+}
+
+/** Android: does the model fit free memory at all, at the smallest context? */
+export function androidFitsFree(
+  model: CatalogModel,
+  shape: LoadShape,
+  policy: CatalogPolicy,
+  availableBytes: number,
+): boolean {
+  const smallest = Math.min(shape.contextSize, policy.minContextSize);
+  return (
+    androidNeeds(model, shape, policy, smallest) <=
+    availableBytes * ANDROID_FREE_SHARE
+  );
+}
+
+export function androidContextFor(
+  model: CatalogModel,
+  shape: LoadShape,
+  policy: CatalogPolicy,
+  availableBytes: number,
+): number {
+  let size = shape.contextSize;
+  while (size > policy.minContextSize) {
+    if (
+      androidNeeds(model, shape, policy, size) <=
+      availableBytes * ANDROID_FREE_SHARE
+    ) {
+      return size;
+    }
+    size = Math.max(policy.minContextSize, Math.floor(size / 2));
+  }
+  return Math.min(shape.contextSize, policy.minContextSize);
+}
+
 export function planInitAttempts(
   profile: DeviceProfile,
   model: CatalogModel,
@@ -79,11 +134,16 @@ export function planInitAttempts(
   const available = options.availableBytes ?? profile.budget.availableBytes;
   const timeoutMs = policy.gpu.initTimeoutMs[profile.snapshot.platform];
   const attempts: InitAttempt[] = [];
+  const contextSize =
+    profile.snapshot.platform === 'android' &&
+    options.availableBytes !== undefined
+      ? androidContextFor(model, shape, policy, options.availableBytes)
+      : shape.contextSize;
 
   if (profile.gpu.backend !== 'cpu' && profile.gpu.maxGpuLayers > 0) {
     const gpu = {
       backend: profile.gpu.backend,
-      contextSize: shape.contextSize,
+      contextSize,
       vision: shape.vision,
       timeoutMs,
     };
@@ -102,16 +162,16 @@ export function planInitAttempts(
     kind: 'cpu',
     backend: 'cpu',
     gpuLayers: 0,
-    contextSize: shape.contextSize,
+    contextSize,
     vision: shape.vision,
     timeoutMs: null,
   });
-  if (shape.contextSize > policy.minContextSize || shape.vision) {
+  if (contextSize > policy.minContextSize || shape.vision) {
     attempts.push({
       kind: 'cpu_min_context',
       backend: 'cpu',
       gpuLayers: 0,
-      contextSize: Math.min(shape.contextSize, policy.minContextSize),
+      contextSize: Math.min(contextSize, policy.minContextSize),
       vision: false,
       timeoutMs: null,
     });

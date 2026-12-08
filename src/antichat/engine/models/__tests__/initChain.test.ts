@@ -2,6 +2,7 @@ import {bundledCatalog} from '../catalog/bundledCatalog';
 import {getModel} from '../catalog/lookup';
 import type {CatalogModel} from '../catalog/types';
 import {
+  androidFitsFree,
   InitAttempt,
   InitChainError,
   LoadJournal,
@@ -22,6 +23,38 @@ const shape = {contextSize: 16384, vision: true, backend: 'metal' as const};
 const kinds = (attempts: InitAttempt[]) => attempts.map(a => a.kind);
 
 describe('init plan', () => {
+  it('sizes the Android context to the memory that is free now', () => {
+    // An S21 FE (6 GB) full of other apps: 1.68 GB free at load.
+    const fe = profile(android(5.24, 1.57));
+    const lfm = getModel(bundledCatalog, 'lfm3-1.7b') as CatalogModel;
+    const cpuShape = {
+      contextSize: 8192,
+      vision: false,
+      backend: 'cpu' as const,
+    };
+    const tight = planInitAttempts(fe, lfm, cpuShape, policy, {
+      availableBytes: 1.68 * GB,
+    });
+    expect(tight.map(a => a.contextSize)).toEqual([2048]);
+    const roomy = planInitAttempts(fe, lfm, cpuShape, policy, {
+      availableBytes: 3 * GB,
+    });
+    expect(roomy[0].contextSize).toBe(8192);
+  });
+
+  it('says when a model cannot fit free memory at all, so a smaller one loads', () => {
+    const lfm = getModel(bundledCatalog, 'lfm3-1.7b') as CatalogModel;
+    const llama = getModel(bundledCatalog, 'llama-3.2-1b') as CatalogModel;
+    const cpuShape = {
+      contextSize: 8192,
+      vision: false,
+      backend: 'cpu' as const,
+    };
+    expect(androidFitsFree(lfm, cpuShape, policy, 1.68 * GB)).toBe(false);
+    expect(androidFitsFree(llama, cpuShape, policy, 1.68 * GB)).toBe(true);
+    expect(androidFitsFree(lfm, cpuShape, policy, 3 * GB)).toBe(true);
+  });
+
   it('goes GPU -> fewer layers -> CPU -> CPU at the smallest context', () => {
     const attempts = planInitAttempts(PHONE.D(), e4b, shape, policy);
     expect(kinds(attempts)).toEqual([

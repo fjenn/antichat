@@ -36,6 +36,7 @@ import {
   InitAttempt,
   InitChainError,
   LoadJournal,
+  androidFitsFree,
   planInitAttempts,
   runInitChain,
 } from './policy/initChain';
@@ -696,6 +697,25 @@ export class ModelEngine<C = unknown> implements ModelPort {
         crashed: await this.journal.crashedKinds(modelId),
       },
     );
+    // Android kills an app that runs out of memory mid-answer, with no way to
+    // catch it. A model that cannot fit what is free right now is not loaded:
+    // the automatic choice steps down to a smaller model instead.
+    if (
+      device.snapshot.platform === 'android' &&
+      availableBytes !== undefined &&
+      !androidFitsFree(choice.model, choice.shape, policy, availableBytes)
+    ) {
+      this.dispatch(modelId, {
+        type: 'LOAD_FAILED',
+        reason: 'out_of_memory',
+        detail: `not enough free memory (${Math.round(availableBytes / 2 ** 20)} MB)`,
+      });
+      this.mutate(() => {
+        this.activeModelId = null;
+      });
+      await this.fallBackFrom(modelId);
+      return;
+    }
     const weights = weightsFor(choice.model, choice.shape.backend);
 
     try {

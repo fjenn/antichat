@@ -75,7 +75,7 @@
     "notice": {
       "storageLimited": "Storage is low, so a smaller assistant is being used. Free up {{size}} for the better one.",
       "lowMemory": "Low memory: switched to the faster assistant.",
-      "fellBack": "The usual assistant couldn’t start, so the faster one is being used.",
+      "fellBack": "This phone doesn’t have enough free memory for the usual assistant right now, so a smaller one is being used.",
       "crashRecovered": "AntiChat closed unexpectedly, so it now uses a safer setting.",
       "slowTitle": "Answers are slow on this phone",
       "slowLine": "A smaller assistant would answer faster.",
