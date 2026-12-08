@@ -54,6 +54,27 @@ export const AdvancedScreen = observer(function Advanced() {
       <Text color="textSecondary" style={styles.intro}>
         {t('settings.advanced_.intro')}
       </Text>
+      <Group
+        title={t('settings.advanced_.capabilities')}
+        footer={t('settings.advanced_.capabilitiesFooter')}>
+        <ToggleRow
+          testID="web-search"
+          icon="web"
+          title={t('settings.advanced_.webSearch')}
+          subtitle={t('settings.advanced_.webSearchHint')}
+          value={settingsStore.webSearch}
+          onValueChange={value => settingsStore.setWebSearch(value)}
+        />
+        <ToggleRow
+          // The same setting as Settings > Privacy "Location".
+          testID="advanced-location"
+          icon="location"
+          title={t('settings.advanced_.location')}
+          subtitle={t('settings.advanced_.locationHint')}
+          value={settingsStore.useLocation}
+          onValueChange={value => settingsStore.setUseLocation(value)}
+        />
+      </Group>
       <Group>
         <ToggleRow
           testID="expert-mode"

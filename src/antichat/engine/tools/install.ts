@@ -25,7 +25,9 @@ import {webViewScraper} from '../search/webview/scraper';
 import {calculatorTool} from './builtin/calculator';
 import {dateTimeTool} from './builtin/datetime';
 import {allowedOffline, chatOfTurn, isOfflineChat} from '../offline';
-import {createLocationTool, isLocationAllowed} from './builtin/location';
+import {createLocationTool} from './builtin/location';
+import {locationOffered} from './locationSwitch';
+import {webToolAllowed} from './webSwitch';
 import {setTimerTool} from './builtin/timer';
 import {convertUnitsTool} from './builtin/units';
 import {createWeatherTool} from './builtin/weather';
@@ -72,7 +74,9 @@ export function registerBuiltinTools(catalog: ToolCatalog = toolCatalog): void {
       catalog,
       usable: (tool, context) =>
         (isOnline() || tool.kind !== 'online') &&
-        (isLocationAllowed() || tool.name !== 'get_location') &&
+        (tool.name !== 'get_location' ||
+          locationOffered(chatOfTurn(context.turnId))) &&
+        webToolAllowed(tool.name) &&
         (!isOfflineChat(chatOfTurn(context.turnId)) ||
           allowedOffline(tool.name, () => tool.kind)),
       activation: 'turn',

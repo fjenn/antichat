@@ -478,7 +478,8 @@ async function applyEventToStore(
       // canonical step.toolCalls write happens after step_finished via
       // appendToolCall so ids match outcomes by construction.
       const partial: Partial<MessageType.AssistantTurn['steps'][number]> = {};
-      if (event.delta.content) {
+      // An explicit '' clears call markup the runner took off the text.
+      if (event.delta.content !== undefined) {
         partial.content = event.delta.content.replace(/^\s+/, '');
       }
       if (event.delta.reasoningContent) {

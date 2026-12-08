@@ -12,7 +12,8 @@
 # ANTICHAT_WITH_ENTITLEMENTS=1 signs with the memory entitlements (needs the
 # project team's Apple ID in Xcode; a wildcard profile cannot sign them).
 # ANTICHAT_RELAY_URL=http://<mac>:8790 bakes a connectors relay into the bundle
-# (test builds; tools/antichat/relay-local.sh). Without it: the hosted relay.
+# (test builds; tools/antichat/relay-local.sh; an http:// URL keeps the ATS
+# local-networking exception). Without it: the hosted relay.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 TARGET="${1:-sim}"
@@ -26,6 +27,9 @@ esac
 # override would also reach the pod frameworks).
 [ -n "${ANTICHAT_WITH_ENTITLEMENTS:-}" ] || ARGS+=(ANTICHAT_ENTITLEMENTS=AntiChat/AntiChatDevBaseline.entitlements)
 ARGS+=("ANTICHAT_BUNDLE_ID=${ANTICHAT_BUNDLE_ID:-ai.antichat.mobile.dev}")
+# Release builds drop the ATS local-networking exception; a test build that
+# talks to a relay on the Mac over plain HTTP keeps it.
+case "${ANTICHAT_RELAY_URL:-}" in http://*) ARGS+=(ANTICHAT_ALLOW_LOCAL_HTTP=1) ;; esac
 LOG="$ROOT/ios/build/antichat-release-$TARGET-build.log"
 mkdir -p "$ROOT/ios/build"
 cd "$ROOT/ios"

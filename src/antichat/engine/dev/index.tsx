@@ -58,6 +58,10 @@ export function engineDevRoot(next: ComponentType<any>): ComponentType<any> {
             })
           : undefined,
       });
+      // Dictation's Whisper file from the same server.
+      require('../../adapters/dictationSetup').dictationInstall.setBaseUrl(
+        require('../../adapters/model').hostForPlatform(config.filesBaseUrl),
+      );
       const Next = next;
       return <Next {...props} />;
     }

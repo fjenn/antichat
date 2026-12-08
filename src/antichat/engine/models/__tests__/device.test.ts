@@ -17,6 +17,9 @@ import {
 } from '../device/memory';
 
 import {android, GB, GiB, ios, MB, profile} from './fixtures/devices';
+import {setAndroidOpenCl} from '../device/classify';
+
+afterEach(() => setAndroidOpenCl(false));
 
 const policy = bundledCatalog.policy;
 
@@ -206,6 +209,7 @@ describe('GPU hint', () => {
   });
 
   it('uses OpenCL only on Adreno 700+ with i8mm and dotprod', () => {
+    setAndroidOpenCl(true);
     expect(gpuHintFor(android(11.2, 5), policy)).toEqual({
       backend: 'opencl',
       maxGpuLayers: 24,
@@ -225,7 +229,16 @@ describe('GPU hint', () => {
     expect(hint({cpuFeatures: ['dotprod', 'i8mm']}).backend).toBe('opencl');
   });
 
+  it('runs Android on the CPU while OpenCL is off', () => {
+    expect(gpuHintFor(android(11.2, 5), policy)).toEqual({
+      backend: 'cpu',
+      reason: 'opencl_off',
+      maxGpuLayers: 0,
+    });
+  });
+
   it('caps Adreno layers by RAM', () => {
+    setAndroidOpenCl(true);
     expect(gpuHintFor(android(7.4, 3), policy).maxGpuLayers).toBe(12);
     expect(gpuHintFor(android(5.5, 3), policy)).toEqual({
       backend: 'cpu',

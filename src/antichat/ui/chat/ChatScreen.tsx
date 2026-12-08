@@ -29,6 +29,7 @@ import {Composer, type ComposerHandle} from '../composer/Composer';
 import {EdgeFade, haptics, toast} from '../primitives';
 import {AutoRunner} from './AutoRunner';
 import {offlineChats} from '../../engine/offline';
+import {locationSwitch} from '../../engine/tools/locationSwitch';
 import {chatUi, type EditTarget} from './chatUi';
 import {threadDebug} from './debug';
 import {Greeting, Starters} from './EmptyState';
@@ -69,6 +70,7 @@ export const ChatScreen = observer(function Chat() {
   useEffect(() => {
     if (!conversationId) {
       ports.tools.clearActive(null);
+      locationSwitch.resetNewChat();
     }
   }, [conversationId, ports.tools]);
   const barTop = rt.insets.top + theme.spacing.xs;

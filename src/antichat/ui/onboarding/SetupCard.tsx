@@ -168,7 +168,7 @@ function useCanNotify(status: SetupStatus): boolean {
 }
 
 /** Pause or resume, at the end of the title row. */
-function HeadAction({status}: {status: SetupStatus}) {
+export function HeadAction({status}: {status: SetupStatus}) {
   const t = useT();
   const coordinator = modelCoordinator();
   if (status.kind === 'downloading') {
@@ -195,7 +195,7 @@ function HeadAction({status}: {status: SetupStatus}) {
 }
 
 /** The buttons of the states that need an answer. */
-function Actions({
+export function Actions({
   status,
   onOpenStorage,
 }: {

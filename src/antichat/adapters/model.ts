@@ -43,6 +43,7 @@ import {
   sha256File,
   startFileDownload,
 } from '../engine/downloads';
+import {diagEvent} from '../app/diagnostics';
 import {antichatNative, antichatNativeEvents} from '../engine/downloads/native';
 import {bundledCatalog} from '../engine/models/catalog/bundledCatalog';
 import {
@@ -99,6 +100,8 @@ export interface ModelBackendOptions {
 }
 
 interface TokenMeter {
+  /** Resolves once the crash journal holds the answer (see the engine). */
+  started(): Promise<void>;
   tokens(count: number): void;
   finished(): void;
 }
@@ -116,17 +119,34 @@ class MeteredCompletionEngine extends LocalCompletionEngine {
     params: ApiCompletionParams,
     callback?: (data: CompletionStreamData) => void,
   ): Promise<CompletionResult> {
+    await this.meter.started().catch(() => undefined);
+    diagEvent('answer_start', {
+      nPredict: (params as {n_predict?: number}).n_predict,
+      memory: await memorySnapshot(),
+    });
+    let tokens = 0;
     try {
-      return await super.completion(params, data => {
+      const result = await super.completion(params, data => {
         if (data.token) {
+          tokens += 1;
           this.meter.tokens(1);
         }
         callback?.(data);
       });
+      diagEvent('answer_end', {tokens, timings: result.timings});
+      return result;
+    } catch (error) {
+      diagEvent('answer_error', {tokens, error: String(error)});
+      throw error;
     } finally {
       this.meter.finished();
     }
   }
+}
+
+/** Free memory for the crash reports of test builds. */
+async function memorySnapshot(): Promise<unknown> {
+  return antichatNative?.memoryInfo().catch(() => undefined);
 }
 
 const GGUF_MAGIC_BASE64 = 'R0dVRg==';
@@ -149,7 +169,11 @@ const unlinkQuietly = (path: string) =>
 
 export class PocketPalModelBackend implements ModelBackend<LoadedContext> {
   /** Set by `createModelRuntime`; tokens feed the engine's speed calibration. */
-  meter: TokenMeter = {tokens: () => undefined, finished: () => undefined};
+  meter: TokenMeter = {
+    started: async () => undefined,
+    tokens: () => undefined,
+    finished: () => undefined,
+  };
 
   /**
    * The download group of a file: the id of its model, so the "finished"
@@ -429,6 +453,9 @@ export class PocketPalModelBackend implements ModelBackend<LoadedContext> {
       n_batch: Math.min(base.n_batch ?? 512, contextSize),
       n_ubatch: Math.min(base.n_ubatch ?? 512, contextSize),
       ...(expert.threads ? {n_threads: expert.threads} : {}),
+      // Weights mapped from the file, as on iOS: the system can page them out
+      // instead of killing the app (upstream copies them into memory on Android).
+      use_mmap: true,
       n_gpu_layers: cpu ? 0 : attempt.gpuLayers,
       no_gpu_devices: cpu,
       devices: cpu
@@ -442,7 +469,27 @@ export class PocketPalModelBackend implements ModelBackend<LoadedContext> {
         : {}),
     };
 
-    const context = await initLlama(params);
+    diagEvent('load_start', {
+      modelId: model.id,
+      file: request.weights.path,
+      attempt,
+      params: {...params, model: undefined},
+      memory: await memorySnapshot(),
+    });
+    let context: LlamaContext;
+    try {
+      context = await initLlama(params);
+    } catch (error) {
+      diagEvent('load_error', {modelId: model.id, error: String(error)});
+      throw error;
+    }
+    diagEvent('load_end', {
+      modelId: model.id,
+      gpu: context.gpu,
+      reasonNoGPU: context.reasonNoGPU,
+      system: (context as {systemInfo?: string}).systemInfo,
+      memory: await memorySnapshot(),
+    });
     let vision = false;
     try {
       if (request.projector && attempt.vision) {
@@ -612,6 +659,7 @@ export function createModelRuntime(
     backend,
     storage: AsyncStorage,
     catalogStore,
+    appBuild: `${DeviceInfo.getVersion()} (${DeviceInfo.getBuildNumber()})`,
   });
   backend.groupOf = file =>
     catalogStore.catalog.models.find(
@@ -620,6 +668,7 @@ export function createModelRuntime(
         model.projector?.sha256 === file.sha256,
     )?.id ?? file.repo;
   backend.meter = {
+    started: () => engine.noteGenerationStarted(),
     tokens: count => engine.noteGeneratedTokens(count),
     finished: () => {
       engine.noteGenerationFinished().catch(() => undefined);
@@ -682,6 +731,11 @@ export function createModelRuntime(
       cleanups.push(() => subscription?.remove());
     }
     cleanups.push(watchForReady());
+    // Only a crash while the app is in front steps the model down.
+    const appState = AppState.addEventListener('change', state => {
+      engine.noteForeground(state === 'active').catch(() => undefined);
+    });
+    cleanups.push(() => appState.remove());
 
     await engine.initialize();
 

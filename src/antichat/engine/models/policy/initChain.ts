@@ -16,7 +16,9 @@ import type {LoadShape} from './fit';
  *
  * A failed Metal allocation can kill the process instead of throwing, so the
  * chain also keeps a journal: an attempt that was started and never finished is
- * treated as a crash and skipped on the next launch.
+ * treated as a crash and skipped on the next launch. The engine also marks each
+ * answer with the attempt it runs on, so a native crash while generating (an
+ * aborting GPU backend) steps down the same way.
  */
 
 export type AttemptKind = 'gpu' | 'gpu_reduced' | 'cpu' | 'cpu_min_context';
@@ -231,12 +233,13 @@ async function initWithTimeout<C>(
 
 const JOURNAL_PENDING = 'antichat.models.load.pending';
 const JOURNAL_CRASHES = 'antichat.models.load.crashes';
+const JOURNAL_RUNTIME = 'antichat.models.load.runtime';
 
 type CrashRecord = Record<string, AttemptKind[]>;
 
 /**
- * Remembers which load attempt was running, so a process kill during a load is
- * recognised on the next launch and that attempt is not repeated.
+ * Remembers which load attempt was running (or answering), so a process kill
+ * during it is recognised on the next launch and that attempt is not repeated.
  */
 export class LoadJournal {
   constructor(private readonly storage: KeyValueStorage) {}
@@ -285,6 +288,20 @@ export class LoadJournal {
   /** Forget crashes, e.g. after an OS or app update changed the runtime. */
   async reset(): Promise<void> {
     await this.safely(() => this.storage.removeItem(JOURNAL_CRASHES));
+  }
+
+  /** Resets when the app build or OS differs from the last launch. */
+  async resetIfChanged(runtime: string): Promise<boolean> {
+    let changed = false;
+    await this.safely(async () => {
+      const last = await this.storage.getItem(JOURNAL_RUNTIME);
+      if (last !== null && last !== runtime) {
+        await this.storage.removeItem(JOURNAL_CRASHES);
+        changed = true;
+      }
+      await this.storage.setItem(JOURNAL_RUNTIME, runtime);
+    });
+    return changed;
   }
 
   private async read(): Promise<CrashRecord> {

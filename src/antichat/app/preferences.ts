@@ -3,6 +3,7 @@
  * first frame so the app never flashes the wrong theme.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {Platform} from 'react-native';
 import {makeAutoObservable, runInAction} from 'mobx';
 
 import {
@@ -10,6 +11,7 @@ import {
   DEFAULT_ACCENT,
   applyAccent,
   applyThemeMode,
+  reapplyThemeMode,
   type AccentName,
   type ThemeMode,
 } from '../theme';
@@ -55,6 +57,12 @@ export class Preferences {
       this.loaded = true;
     });
     this.apply();
+    if (Platform.OS === 'android' && this.themeMode !== 'system') {
+      // Applied this early, the night mode did not reach native popups
+      // (menus came up light in a dark app after a relaunch). Applying it
+      // again once the activity runs fixes them.
+      setTimeout(() => reapplyThemeMode(this.themeMode), 500);
+    }
   }
 
   setThemeMode(mode: ThemeMode): void {

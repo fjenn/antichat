@@ -4,6 +4,7 @@ import {
   createLocationTool,
   type LocationFix,
 } from '../builtin/location';
+import {locationSwitch} from '../locationSwitch';
 
 const ctx = {
   now: new Date('2026-11-24T15:30:00Z'),
@@ -27,7 +28,9 @@ const geocoder = () => {
 };
 
 describe('get_location', () => {
-  it('returns the city, coarse coordinates and local time', async () => {
+  beforeEach(() => locationSwitch.reset());
+
+  it('returns the address, precise coordinates and local time', async () => {
     const {urls, fetchImpl} = geocoder();
     const tool = createLocationTool({
       provider: {
@@ -43,12 +46,10 @@ describe('get_location', () => {
     expect(tool.tier).toBe('deferred');
     const result = await tool.execute({}, ctx);
     expect(result.text).toContain('Lisbon, Portugal');
-    expect(result.text).toContain('latitude 38.7, longitude -9.1');
+    expect(result.text).toContain('latitude 38.7223, longitude -9.1393');
     expect(result.text).toContain('15:30');
     expect(result.text).toContain('place "Lisbon"');
-    // Only the rounded position leaves the phone.
-    expect(urls[0]).toContain('lat=38.7&lon=-9.1');
-    expect(urls[0]).not.toContain('38.72');
+    expect(urls[0]).toContain('lat=38.7223&lon=-9.1393');
     expect(coarse(-9.13934)).toBe(-9.1);
   });
 
@@ -64,7 +65,7 @@ describe('get_location', () => {
     const result = await tool.execute({}, ctx);
     expect(urls).toHaveLength(0);
     expect(result.text).toContain(
-      'city unknown (latitude 52.5, longitude 13.4',
+      'address unknown (latitude 52.52, longitude 13.4',
     );
   });
 

@@ -1,3 +1,4 @@
+import {stripMarkdown} from '../voice/tts/normalize';
 import type {Db, SqlRow, SqlValue} from './driver';
 import type {SearchHit, SearchOptions, TextSegment} from './types';
 
@@ -50,11 +51,13 @@ function fold(text: string): string {
  * re-runs the whole match per row and costs more than the search itself.
  */
 export function buildSnippet(
-  text: string,
+  markdown: string,
   query: string,
   before: number = 5,
   after: number = 9,
 ): TextSegment[] {
+  // Answers are markdown: an excerpt shows the words, not "| --- |" or "**".
+  const text = markdown.split('\n').map(stripMarkdown).join('\n');
   const wanted = query
     .normalize('NFKC')
     .split(/[^\p{L}\p{N}]+/u)

@@ -6,9 +6,13 @@ import {
   planFirstRun,
   requiredFreeBytes,
 } from '../policy/download';
-import {selectModel} from '../policy/select';
+import {selectModel, setVisionInApp} from '../policy/select';
 
 import {GB, MB, PHONE} from './fixtures/devices';
+// These suites cover the vision rules; the app itself has vision off. Set
+// before the module-level selections below.
+setVisionInApp(true);
+afterAll(() => setVisionInApp(false));
 
 const catalog = bundledCatalog;
 const policy = catalog.policy;

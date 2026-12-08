@@ -3,9 +3,13 @@ import {bundledCatalog} from '../catalog/bundledCatalog';
 import {getModel} from '../catalog/lookup';
 import type {Catalog, CatalogModel} from '../catalog/types';
 import type {DeviceProfile} from '../device/types';
-import {selectModel} from '../policy/select';
+import {selectModel, setVisionInApp} from '../policy/select';
 
 import {PHONE} from './fixtures/devices';
+
+// These suites cover the vision rules; the app itself has vision off.
+beforeAll(() => setVisionInApp(true));
+afterAll(() => setVisionInApp(false));
 
 const catalog = bundledCatalog;
 const mapFor = (device: DeviceProfile, from: Catalog = catalog) => {

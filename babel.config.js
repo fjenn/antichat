@@ -12,9 +12,12 @@ module.exports = function (api) {
     // ANTICHAT: test builds can bake a connectors relay URL in
     // (tools/antichat/build-*-release.sh, env ANTICHAT_RELAY_URL).
     const relayUrl = process.env.ANTICHAT_RELAY_URL || '';
-    return `${envName}:${isE2E}:${skipOnboarding}:${plusStoreGate}:${encodeURIComponent(relayUrl)}`;
+    // ANTICHAT: test builds that send crash reports (env ANTICHAT_DIAG_URL).
+    const diagUrl = process.env.ANTICHAT_DIAG_URL || '';
+    return `${envName}:${isE2E}:${skipOnboarding}:${plusStoreGate}:${encodeURIComponent(relayUrl)}:${encodeURIComponent(diagUrl)}`;
   });
-  const [envName, e2eFlag, skipFlag, gateFlag, relayFlag] = cacheKey.split(':');
+  const [envName, e2eFlag, skipFlag, gateFlag, relayFlag, diagFlag] =
+    cacheKey.split(':');
   const isTest = envName === 'test';
   const isE2E = e2eFlag === 'true';
   const skipOnboarding = skipFlag === 'true';
@@ -33,6 +36,7 @@ module.exports = function (api) {
                 __E2E_SKIP_ONBOARDING__: skipOnboarding,
                 __PLUS_STORE_GATE__: plusStoreGate,
                 __ANTICHAT_RELAY_URL__: decodeURIComponent(relayFlag),
+                __ANTICHAT_DIAG_URL__: decodeURIComponent(diagFlag),
               },
             ],
           ]

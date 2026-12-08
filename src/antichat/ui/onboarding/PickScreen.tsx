@@ -4,7 +4,7 @@ import {StyleSheet, useUnistyles} from 'react-native-unistyles';
 
 import type {ModelView} from '../../contracts';
 import {useT} from '../../locales';
-import {fitOf, formatBytes, isInstalled, phoneName} from '../models';
+import {fitOf, formatBytes, phoneName} from '../models';
 import {Button, Icon, PressableScale, Text} from '../primitives';
 
 export interface PickScreenProps {
@@ -13,6 +13,7 @@ export interface PickScreenProps {
   /** Plain name of the pick ("Smart"). */
   name?: string;
   offline?: boolean;
+  /** Goes on to the setup screen (extras, then the downloads). */
   onDownload: () => void;
   /** Opens the model store instead. */
   onOther: () => void;
@@ -20,7 +21,8 @@ export interface PickScreenProps {
 
 /**
  * First run, after "Get started": the one model this phone should run, as a
- * single card, and one button. Other models are one quiet link away.
+ * single card, and one button on to the setup screen (dictation and the
+ * unrestricted model are chosen there). Other models are one quiet link away.
  */
 export function PickScreen({
   model,
@@ -101,15 +103,8 @@ export function PickScreen({
         ) : null}
         <Button
           testID="pick-download"
-          label={
-            model && isInstalled(model)
-              ? t('pick.start')
-              : model
-                ? `${t('pick.download')} · ${size}`
-                : t('pick.download')
-          }
-          icon={model && isInstalled(model) ? undefined : 'download'}
-          accessibilityHint={t('pick.downloadHint')}
+          label={t('pick.continue')}
+          accessibilityHint={t('pick.continueHint')}
           size="lg"
           fullWidth
           disabled={!model}

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, {useEffect} from 'react';
 import {View} from 'react-native';
 import {observer} from 'mobx-react';
 import {StyleSheet} from 'react-native-unistyles';
@@ -9,6 +9,10 @@ import {typography} from '../../theme';
 import {Icon, Text, type IconName} from '../primitives';
 import {Group, SettingsPage, ToggleRow} from './components';
 import {settingsStore} from './store';
+import {
+  locationSwitch,
+  refreshLocationPermission,
+} from '../../engine/tools/locationSwitch';
 
 /**
  * The privacy explainer: what stays on the phone, what goes online and when,
@@ -17,6 +21,16 @@ import {settingsStore} from './store';
  */
 export const PrivacyScreen = observer(function Privacy() {
   const t = useT();
+  useEffect(() => {
+    refreshLocationPermission().catch(() => {});
+  }, []);
+  const permission = locationSwitch.permission;
+  const state =
+    permission === 'granted'
+      ? t('settings.privacy_.locationAllowed')
+      : permission === 'denied'
+        ? t('settings.privacy_.locationDenied')
+        : t('settings.privacy_.locationNotAsked');
   return (
     <SettingsPage testID="settings-privacy-page" title={t('settings.privacy')}>
       <Text variant="title" style={styles.lead}>
@@ -27,7 +41,7 @@ export const PrivacyScreen = observer(function Privacy() {
           testID="use-location"
           icon="location"
           title={t('settings.privacy_.location')}
-          subtitle={t('settings.privacy_.locationHint')}
+          subtitle={`${t('settings.privacy_.locationHint')}\n${state}`}
           value={settingsStore.useLocation}
           onValueChange={value => settingsStore.setUseLocation(value)}
         />

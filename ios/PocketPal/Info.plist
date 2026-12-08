@@ -13,7 +13,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>$(PRODUCT_NAME)</string>
+	<string>$(ANTICHAT_DISPLAY_NAME)</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -22,24 +22,6 @@
 	<string>????</string>
 	<key>CFBundleURLTypes</key>
 	<array>
-		<dict>
-			<key>CFBundleTypeRole</key>
-			<string>Editor</string>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>$(REVERSED_GOOGLE_IOS_CLIENT_ID)</string>
-			</array>
-		</dict>
-		<dict>
-			<key>CFBundleTypeRole</key>
-			<string>Editor</string>
-			<key>CFBundleURLName</key>
-			<string>com.pocketpalai.deeplink</string>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>pocketpal</string>
-			</array>
-		</dict>
 		<dict>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
@@ -53,12 +35,13 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
-	<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key>
+	<!-- ANTICHAT: only HTTPS/TLS from the system and SHA-256 checks (exempt). -->
+	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
-	<key>GIDClientID</key>
-	<string>$(GOOGLE_WEB_CLIENT_ID)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<!-- ANTICHAT: release builds drop NSAllowsLocalNetworking and
+	     NSLocalNetworkUsageDescription (build phase "[AntiChat] Release Info.plist"). -->
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
@@ -70,19 +53,17 @@
 	<key>NSFaceIDUsageDescription</key>
 	<string>Face ID unlocks your locked chats.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>PocketPal uses your camera to capture images and video for local AI analysis only. All processing happens on your device and no images are transmitted to external servers.</string>
+	<string>AntiChat uses the camera only when you take a photo to add to a chat. The photo stays on this phone.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>AntiChat uses the microphone for dictation. Speech is turned into text on this phone and never leaves it.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>AntiChat uses Apple's on-device speech recognition for dictation. Your voice is processed on this phone and never leaves it.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>PocketPal connects to AI servers you run on your own network (like Ollama or llama.cpp) when you add them as remote endpoints, and, when you turn on its local API server, serves the loaded model to apps you point at it on your network.</string>
+	<string>Test builds of AntiChat connect to a server on your own network.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>AntiChat uses your approximate location only when you ask about something near you, such as local weather.</string>
+	<string>AntiChat uses your location only when you ask about where you are or something near you, such as local weather. It stays on your phone; only the address lookup goes to OpenStreetMap.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>PocketPal accesses your photo library to select images for local AI analysis only. Selected images are processed entirely on your device and are never transmitted to external servers.</string>
-	<key>NSSiriUsageDescription</key>
-	<string>PocketPal uses Siri to let you ask questions to your AI Pals using voice commands.</string>
+	<string>AntiChat opens your photos only when you pick one to add to a chat. The photo stays on this phone.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UIAppFonts</key>

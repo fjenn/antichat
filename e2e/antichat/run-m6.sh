@@ -28,7 +28,7 @@ export METRO_PORT="${METRO_PORT:-8096}"
 export ANDROID_SERIAL="${ANDROID_SERIAL:-emulator-5580}"
 export IOS_UDID="${IOS_UDID:-$(xcrun simctl list devices | sed -n 's/.*AntiChat-M6 (\([0-9A-F-]*\)).*/\1/p' | head -1)}"
 IOS_APP=ai.antichat.mobile.dev
-ANDROID_APP=com.pocketpalai.antichatdev
+ANDROID_APP=ai.antichat.app.dev
 
 wipe() { # platform: back to a new install, without reinstalling the app
   if [ "$1" = ios ]; then

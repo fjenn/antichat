@@ -1,6 +1,6 @@
 #!/bin/bash
 # Incremental Debug build of the Android app ("AntiChat Dev",
-# com.pocketpalai.antichatdev) with the JS bundle embedded, so it runs without Metro.
+# ai.antichat.app.dev) with the JS bundle embedded, so it runs without Metro.
 #   tools/antichat/build-android-debug.sh            -> android/app/build/outputs/apk/prod/debug/app-prod-debug.apk
 #   tools/antichat/build-android-debug.sh install    -> also installs on the running emulator/device
 # Never cleans. Full log: android/build/antichat-android-build.log

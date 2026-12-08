@@ -92,6 +92,19 @@ export function adrenoGeneration(renderer: string | undefined): number | null {
  * on iOS the weights are mapped, not copied, and the load journal catches a
  * Metal allocation that kills the app (see `policy/initChain.ts`).
  */
+/**
+ * OpenCL on Android is off: on a real Snapdragon phone the first answer
+ * aborted the app (llama.cpp's OpenCL backend, Adreno), and an abort in
+ * native code cannot be caught or retried on CPU. Flip only after a run on
+ * a real Adreno phone. Tests switch it on to keep the rules below covered.
+ */
+let androidOpenCl = false;
+
+/** Tests only. */
+export function setAndroidOpenCl(on: boolean): void {
+  androidOpenCl = on;
+}
+
 export function gpuHintFor(
   snapshot: DeviceSnapshot,
   policy: CatalogPolicy,
@@ -126,6 +139,9 @@ export function gpuHintFor(
     features.includes('dotprod') || features.includes('asimddp');
   if (!features.includes('i8mm') || !hasDotprod) {
     return cpu('missing_cpu_features');
+  }
+  if (!androidOpenCl) {
+    return cpu('opencl_off');
   }
   const layers = stepValue(
     policy.gpu.androidLayerCaps,

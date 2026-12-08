@@ -3,10 +3,12 @@
 # support off, no Metro, signed with the debug keystore (no release key here).
 #   tools/antichat/build-android-release.sh          -> android/app/build/outputs/apk/prod/release/app-prod-release.apk
 #   tools/antichat/build-android-release.sh install  -> also installs on emulator-5570 (antichat-pixel)
-# Keeps the debug app's id (com.pocketpalai.antichatdev) so it replaces
-# "AntiChat Dev" and keeps its data; ANTICHAT_RELEASE_DEV_ID=0 builds com.pocketpalai.
+# Keeps the debug app's id (ai.antichat.app.dev) so it replaces
+# "AntiChat Dev" and keeps its data; ANTICHAT_RELEASE_DEV_ID=0 builds ai.antichat.app, signed with the release key.
 # Never cleans. Full log: android/build/antichat-android-release-build.log
 # ANTICHAT_ABI limits the native build (default arm64-v8a: the emulator and phones).
+# ANTICHAT_DIAG_URL=<report worker URL> makes a test build send crash
+# reports (src/antichat/app/diagnostics.ts; read them with tools/antichat/diag-read.sh).
 # ANTICHAT_RELAY_URL=http://<mac>:8790 bakes a connectors relay into the bundle
 # (test builds; tools/antichat/relay-local.sh). Without it: the hosted relay.
 set -euo pipefail

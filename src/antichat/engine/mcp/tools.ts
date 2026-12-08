@@ -18,7 +18,8 @@ import {activateTools} from '../tools/chips';
 import {toolCatalog, type ToolCatalog} from '../tools/catalog';
 import {currentTurn} from '../tools/turnState';
 import type {AntichatTool, ToolContext, ToolOutput} from '../tools/types';
-import {KNOWN_APPS} from './apps';
+import type {RequestProvider} from '../prompt/types';
+import {KNOWN_APPS, normalizeText} from './apps';
 import {McpError, type McpToolInfo} from './client';
 import {
   COMPOSIO_EXECUTE,
@@ -68,7 +69,7 @@ export function createConnectAppTool(store: ConnectorsStore): AntichatTool {
   return {
     name: CONNECT_APP,
     description:
-      'Shows the user a Connect button to sign in to an app like Gmail, GitHub or Slack; call it when they ask to log in or connect, or when a task needs an app that is not connected.',
+      'Shows the user a Connect button to sign in to an app like Gmail, Google Calendar, GitHub or Slack. Call it when they ask to log in or connect, and whenever a task needs an app that is not connected (their email, calendar, files): do not just tell them to connect it.',
     parameters: {
       type: 'object',
       properties: {
@@ -88,9 +89,12 @@ export function createConnectAppTool(store: ConnectorsStore): AntichatTool {
       'inbox',
       'calendar',
       'drive',
-      ...KNOWN_APPS.flatMap(app => app.names),
+      'composio',
+      'connector',
+      ...KNOWN_APPS.flatMap(app => [...app.names, ...app.kinds]),
     ],
     triggers: ['connect', 'log in', 'sign in'],
+    sticky: true,
     example: {app: 'Gmail'},
     normalize: args => {
       const app = args.app ?? args.name ?? args.toolkit ?? args.service;
@@ -160,6 +164,8 @@ export function createComposioTools(
     'apps',
     'connected',
     'account',
+    'composio',
+    'connector',
   ];
   const mcp = () => store.relayMcp();
 
@@ -170,6 +176,7 @@ export function createComposioTools(
     kind: 'online',
     tier: 'deferred',
     keywords: [...keywords, 'find', 'actions'],
+    sticky: true,
     timeoutMs: 45_000,
     example: {query: 'list unread gmail emails'},
     normalize: (args, context) => {
@@ -248,6 +255,7 @@ export function createComposioTools(
     kind: 'online',
     tier: 'deferred',
     keywords: [...keywords, 'run', 'send', 'create', 'do'],
+    sticky: true,
     // A write waits for the user's answer on the approval sheet.
     timeoutMs: WAITS_FOR_USER_MS,
     example: {
@@ -446,4 +454,81 @@ export function connectorToolLabel(
     name.startsWith(serverToolName(item, '')),
   );
   return server ? `Using ${server.name}` : null;
+}
+
+export const CONNECTOR_HINT_PROVIDER_ID = 'antichat.connectors.hint';
+
+const ASKS_ABOUT_CONNECTORS =
+  /(?<![\p{L}\p{N}])(composio|connectors?|connected|integrations?|tools?|what can you do)(?![\p{L}\p{N}])/iu;
+
+/** Known apps (and connected directory apps) a message names. */
+export function mentionedApps(
+  text: string,
+  store: ConnectorsStore,
+): Array<{slug: string; name: string}> {
+  const words = ` ${normalizeText(text)} `;
+  const found = new Map<string, string>();
+  for (const app of KNOWN_APPS) {
+    if (
+      [...app.names, ...app.kinds].some(word => words.includes(` ${word} `))
+    ) {
+      found.set(app.slug, app.title);
+    }
+  }
+  for (const slug of store.connectedSlugs) {
+    const title = store.title(slug);
+    if (words.includes(` ${normalizeText(title)} `)) {
+      found.set(slug, title);
+    }
+  }
+  return [...found].map(([slug, name]) => ({slug, name}));
+}
+
+/**
+ * One line for the turn when the message is about an app: which apps are
+ * connected and which tool to call, or that the app needs connecting first
+ * (the model then shows the Connect card instead of saying it has no tool).
+ */
+export function connectorHint(
+  text: string,
+  store: ConnectorsStore,
+): string | null {
+  if (!text.trim()) {
+    return null;
+  }
+  const apps = mentionedApps(text, store);
+  const connected = store.connectedSlugs.map(slug => store.title(slug));
+  const missing = apps.filter(app => !store.isConnected(app.slug));
+  const lines: string[] = [];
+  if (
+    connected.length > 0 &&
+    (apps.length > 0 || ASKS_ABOUT_CONNECTORS.test(text))
+  ) {
+    lines.push(
+      `Connected apps: ${connected.join(', ')}. To use one, call ${COMPOSIO_SEARCH} first, then ${COMPOSIO_EXECUTE} with the action it returns.`,
+    );
+  }
+  if (missing.length > 0 && apps.length === missing.length) {
+    const name = missing[0].name;
+    lines.push(
+      `${name} is not connected yet. Call ${CONNECT_APP} with {"app": "${name}"} so the user gets the Connect button.`,
+    );
+  }
+  return lines.length ? lines.join(' ') : null;
+}
+
+export function createConnectorHintProvider(
+  store: ConnectorsStore,
+): RequestProvider {
+  return {
+    id: CONNECTOR_HINT_PROVIDER_ID,
+    order: 35,
+    contribute(context) {
+      if (context.session.offline || !store.online) {
+        return;
+      }
+      const hint = connectorHint(context.userText, store);
+      return hint ? {turnContext: [hint]} : undefined;
+    },
+  };
 }

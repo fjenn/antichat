@@ -320,6 +320,32 @@ export function titleMatchesLanguage(
   return known / content.length >= 0.6;
 }
 
+/**
+ * A title must name this conversation. In the inline mode the chat's system
+ * prompt also lists recent chats and memories, and small models title those
+ * instead ("Prime number check" for a question about a dog), or describe
+ * themselves ("I am a computer"). For Latin-script text at least one
+ * content word of the title must come from the message or the reply
+ * (same four-letter stem).
+ */
+export function titleFitsConversation(
+  title: string,
+  userMessage: string,
+  assistantReply = '',
+): boolean {
+  if (detectDominantScript(title) !== 'latin') {
+    return true;
+  }
+  const content = wordsOf(title).filter(word => word.length >= 4);
+  if (!content.length) {
+    return true;
+  }
+  const stems = new Set(
+    wordsOf(`${userMessage} ${assistantReply}`).map(word => word.slice(0, 4)),
+  );
+  return content.some(word => stems.has(word.slice(0, 4)));
+}
+
 export interface TitleResult {
   title: string;
   /** False when the fallback was used. */
@@ -349,7 +375,14 @@ export async function generateTitle(
   const title = result ? sanitizeTitle(result.text) : null;
   if (
     !title ||
-    !titleMatchesLanguage(title, request.userMessage, request.assistantReply)
+    !titleMatchesLanguage(title, request.userMessage, request.assistantReply) ||
+    // Only the inline prompt carries other chats and memories to copy from.
+    (!!request.chatMessages?.length &&
+      !titleFitsConversation(
+        title,
+        request.userMessage,
+        request.assistantReply,
+      ))
   ) {
     return {
       title: fallback,

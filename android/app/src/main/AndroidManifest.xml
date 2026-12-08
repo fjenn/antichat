@@ -14,6 +14,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- ANTICHAT: get_location tool, city-level only. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" tools:node="remove" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
@@ -68,6 +69,13 @@
             <category android:name="android.intent.category.DEFAULT" />
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="pocketpal" android:host="hub" />
+        </intent-filter>
+        <!-- ANTICHAT: device-lab self-test (Firebase Test Lab game loop); only test
+             builds with crash reports run it (src/antichat/app/selftest.ts). -->
+        <intent-filter>
+            <action android:name="com.google.intent.action.TEST_LOOP" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <data android:mimeType="application/javascript" />
         </intent-filter>
         <!-- ANTICHAT: return from a connector sign-in (antichat://connectors/callback,
              antichat://oauth/callback). -->

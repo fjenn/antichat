@@ -61,6 +61,12 @@
     "tools": "Tools",
     "toolOffline": "Needs a connection",
     "toolOfflineChat": "Off in offline chat",
+    "location": "Location",
+    "locationOnHint": "Used when it helps answer, for this chat",
+    "locationOffHint": "Off for this chat",
+    "locationAsk": "Tap to allow. Your phone asks first",
+    "locationSettingOff": "Off in Settings › Privacy",
+    "locationDenied": "Not allowed. Turn it on in the iPhone’s Settings › AntiChat",
     "attachmentsLabel": "Attachments",
     "toolsLabel": "Tools for this message"
   },

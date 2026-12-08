@@ -26,6 +26,15 @@ export function applyThemeMode(mode: ThemeMode): void {
   UnistylesRuntime.setTheme(mode);
 }
 
+/**
+ * Applies the mode to the native side again, through "system" so the call is
+ * not skipped as unchanged.
+ */
+export function reapplyThemeMode(mode: ThemeMode): void {
+  Appearance.setColorScheme('unspecified');
+  Appearance.setColorScheme(mode === 'system' ? 'unspecified' : mode);
+}
+
 export function applyAccent(accent: AccentName): void {
   (['light', 'dark'] as const).forEach(scheme => {
     UnistylesRuntime.updateTheme(scheme, theme => ({

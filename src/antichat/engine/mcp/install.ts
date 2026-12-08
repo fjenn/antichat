@@ -1,11 +1,13 @@
 /**
  * Switching connectors on: one store for the app, its tools in the tool
  * catalogue. Nothing here makes a request; the first one happens when the
- * user opens the Connectors screen or the model calls a connector tool.
+ * user opens the Connectors screen or the model calls a connector tool
+ * (or, for someone with connected apps, once per launch).
  */
 import {createPlatformDeps} from './platform';
 import {ConnectorsStore} from './store';
-import {registerConnectorTools} from './tools';
+import {registerRequestProvider} from '../prompt/registry';
+import {createConnectorHintProvider, registerConnectorTools} from './tools';
 
 let store: ConnectorsStore | null = null;
 let uninstall: (() => void) | null = null;
@@ -29,7 +31,20 @@ export function installConnectors(
       .catch(() => {})
       .finally(() => {
         if (store === created) {
-          uninstall = registerConnectorTools(created);
+          const removeTools = registerConnectorTools(created);
+          const removeHint = registerRequestProvider(
+            createConnectorHintProvider(created),
+          );
+          uninstall = () => {
+            removeTools();
+            removeHint();
+          };
+          // Someone who has connected apps gets their state checked once
+          // per launch (an app connected, expired or removed elsewhere);
+          // nobody else makes a request until they open Connectors.
+          if (created.connections.length > 0 && created.online) {
+            created.refreshConnections().catch(() => {});
+          }
         }
       });
   }

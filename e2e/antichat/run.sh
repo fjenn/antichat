@@ -30,7 +30,7 @@ FLOWS=("$@"); [ ${#FLOWS[@]} -gt 0 ] || FLOWS=(theme shell streaming chat-send c
 
 METRO_PORT="${METRO_PORT:-8091}"
 IOS_APP=ai.antichat.mobile.dev
-ANDROID_APP=com.pocketpalai.antichatdev
+ANDROID_APP=ai.antichat.app.dev
 ANDROID_SERIAL="${ANDROID_SERIAL:-emulator-5560}"
 IOS_UDID="${IOS_UDID:-$(xcrun simctl list devices | sed -n 's/.*AntiChat-M1 (\([0-9A-F-]*\)).*/\1/p' | head -1)}"
 SUFFIX=""; [ "${FONT_SCALE:-}" = max ] && SUFFIX="-large"

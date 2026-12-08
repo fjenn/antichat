@@ -63,13 +63,11 @@ describe('offline chats', () => {
     expect(allowedOffline('calculator', kindOf)).toBe(true);
     expect(allowedOffline('search_chats', kindOf)).toBe(true);
     expect(allowedOffline('gmail_send', kindOf)).toBe(false);
-    [
-      'web_search',
-      'read_url',
-      'weather',
-      'get_location',
-      'save_memory',
-    ].forEach(name => expect(allowedOffline(name, kindOf)).toBe(false));
+    ['web_search', 'read_url', 'weather', 'save_memory'].forEach(name =>
+      expect(allowedOffline(name, kindOf)).toBe(false),
+    );
+    // Location reads the phone's own position; nothing leaves the phone.
+    expect(allowedOffline('get_location', kindOf)).toBe(true);
   });
 
   it('claims the id of the chat being started while armed', () => {

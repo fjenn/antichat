@@ -87,6 +87,8 @@ function noticeText(t: Translate, notice: ModelNotice): string {
       return t('setup.notice.lowMemory');
     case 'load_fell_back':
       return t('setup.notice.fellBack');
+    case 'crash_recovered':
+      return t('setup.notice.crashRecovered');
     default:
       return '';
   }

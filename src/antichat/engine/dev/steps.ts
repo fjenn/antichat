@@ -28,6 +28,10 @@ export const runDevStep = {
       case 'wait':
         await sleep(step.ms);
         return {};
+      case 'locationPermission': {
+        const {requestLocationPermission} = require('../tools/locationSwitch');
+        return {permission: await requestLocationPermission()};
+      }
       case 'memory': {
         const saved = await engine.memory.port.add(step.text);
         return {saved};

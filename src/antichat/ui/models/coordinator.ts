@@ -177,7 +177,7 @@ export class ModelCoordinator {
 
   /** The one decision of first run. */
   getStarted(): void {
-    this.prefs.set({started: true});
+    this.prefs.set({started: true, holdDownload: false});
     this.ensure();
   }
 
@@ -276,7 +276,9 @@ export class ModelCoordinator {
    * model that is not on the phone yet is downloaded and then switched to.
    */
   choose(selection: string): void {
-    this.prefs.set({selection, userPaused: false});
+    // Choosing a model (first run's store or its Unrestricted choice) ends
+    // first run.
+    this.prefs.set({selection, userPaused: false, started: true});
     const target = this.target();
     if (!target) {
       return;
@@ -296,7 +298,7 @@ export class ModelCoordinator {
 
   /** Download a model the user asked for by hand (Manage models). */
   download(modelId: string, options?: {allowMetered?: boolean}): void {
-    this.prefs.set({holdDownload: false, userPaused: false});
+    this.prefs.set({holdDownload: false, userPaused: false, started: true});
     this.kick(this.model.download(modelId, options));
   }
 

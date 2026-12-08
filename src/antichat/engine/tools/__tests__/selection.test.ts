@@ -324,7 +324,7 @@ describe('the selection provider at the D2 seam', () => {
       runtime,
     });
 
-  it('offers no online tool and no location in an offline chat', async () => {
+  it('offers no online tool, but location, in an offline chat', async () => {
     const local = new ToolCatalog();
     [...CATALOG, tool('get_location', {tier: 'always'})].forEach(item =>
       local.register(item),
@@ -346,7 +346,8 @@ describe('the selection provider at the D2 seam', () => {
     const offered = prepared.tools.map(item => item.function.name);
     expect(offered).not.toContain('web_search');
     expect(offered).not.toContain('read_url');
-    expect(offered).not.toContain('get_location');
+    // Location reads the phone's own position: allowed in an offline chat.
+    expect(offered).toContain('get_location');
     expect(offered).toContain('calculator');
     // Online, the same chip offers the web.
     const online = await prepareRequest({

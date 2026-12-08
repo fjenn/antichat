@@ -161,3 +161,21 @@ describe('repairUnfinishedMarkdown', () => {
     expect(repairUnfinishedMarkdown(done).text).toBe(done);
   });
 });
+
+describe('maths delimiters', () => {
+  it('turns \\( \\) and \\[ \\] into dollar maths the renderer knows', () => {
+    const raw =
+      'Formula:\n\n\\[\na^2 + b^2 = c^2\n\\]\n\nwhere \\( c \\) is the hypotenuse.';
+    expect(cleanModelOutput(raw).content).toBe(
+      'Formula:\n\n$$a^2 + b^2 = c^2$$\n\nwhere $c$ is the hypotenuse.',
+    );
+  });
+
+  it('leaves code and unclosed maths alone', () => {
+    const raw =
+      'Use `\\(x\\)` in LaTeX.\n\n```tex\n\\[ y \\]\n```\n\nThen \\( z';
+    expect(
+      cleanModelOutput(raw, {streaming: true, repairMarkdown: false}).content,
+    ).toBe(raw);
+  });
+});

@@ -13,6 +13,14 @@ import {MemoryStorage} from '../storage';
 
 import {android, GB, ios, MB} from './fixtures/devices';
 import {FakeBackend, FakeContext, flush} from './fixtures/fakeBackend';
+import {setAndroidOpenCl} from '../device/classify';
+import {setVisionInApp} from '../policy/select';
+
+// These suites cover the vision rules; the app itself has vision off.
+beforeAll(() => setVisionInApp(true));
+afterAll(() => setVisionInApp(false));
+
+afterEach(() => setAndroidOpenCl(false));
 
 const E2B = 'gemma-4-e2b-qat';
 const E4B = 'gemma-4-e4b-qat';
@@ -731,11 +739,94 @@ describe('loading and the fallback chain', () => {
     });
   });
 
-  it('gives up on a model whose CPU load killed the app', async () => {
-    const {engine} = await start(phoneC(), async (_b, storage) => {
+  it('steps a model whose CPU load killed the app down, then gives up on it', async () => {
+    const cpu = await start(phoneC(), async (b, storage) => {
+      installed(b);
       await new LoadJournal(storage).begin(E2B, 'cpu');
     });
-    expect(engine.recommendedModelId).toBe(LFM);
+    expect(cpu.engine.recommendedModelId).toBe(E2B);
+    await cpu.engine.load(E2B);
+    expect(cpu.backend.log).toEqual([`init ${E2B} cpu_min_context`]);
+
+    const last = await start(phoneC(), async (_b, storage) => {
+      await new LoadJournal(storage).begin(E2B, 'cpu_min_context');
+    });
+    expect(last.engine.recommendedModelId).toBe(LFM);
+    expect(noticeOf(last.engine, 'crash_recovered').modelId).toBe(E2B);
+  });
+
+  it('gives crashed setups a new try after an app update', async () => {
+    const storage = new MemoryStorage();
+    const launch = async (appBuild: string) => {
+      const backend = new FakeBackend(phoneC());
+      installed(backend);
+      const engine = new ModelEngine<FakeContext>({backend, storage, appBuild});
+      await engine.initialize();
+      return {engine, backend};
+    };
+    await launch('1.0.0 (3)');
+    await new LoadJournal(storage).begin(E2B, 'cpu_min_context');
+    expect((await launch('1.0.0 (3)')).engine.recommendedModelId).toBe(LFM);
+
+    const updated = await launch('1.0.0 (4)');
+    expect(updated.engine.recommendedModelId).toBe(E2B);
+    await updated.engine.load(E2B);
+    expect(updated.backend.log).toEqual([`init ${E2B} gpu`]);
+  });
+
+  describe('a crash while answering', () => {
+    /** The same phone and storage, started again after the app died. */
+    async function relaunch(storage: MemoryStorage) {
+      const backend = new FakeBackend(phoneC());
+      installed(backend);
+      const engine = new ModelEngine<FakeContext>({backend, storage});
+      await engine.initialize();
+      return {engine, backend};
+    }
+
+    async function answering() {
+      const first = await start(phoneC(), installed);
+      await first.engine.load(E2B);
+      await first.engine.noteGenerationStarted();
+      return first;
+    }
+
+    it('steps down to the next safer attempt and says so once', async () => {
+      const {storage} = await answering();
+      const {engine, backend} = await relaunch(storage);
+      expect(noticeOf(engine, 'crash_recovered').modelId).toBe(E2B);
+      await engine.load(E2B);
+      expect(backend.log).toEqual([`init ${E2B} gpu_reduced`]);
+      // The step-down is kept; the notice is not repeated.
+      const again = await relaunch(storage);
+      expect(again.engine.notices).toEqual([]);
+      await again.engine.load(E2B);
+      expect(again.backend.log).toEqual([`init ${E2B} gpu_reduced`]);
+    });
+
+    it('leaves nothing behind when the answer finished', async () => {
+      const {engine, storage} = await answering();
+      await engine.noteGenerationFinished();
+      const next = await relaunch(storage);
+      expect(next.engine.notices).toEqual([]);
+      await next.engine.load(E2B);
+      expect(next.backend.log).toEqual([`init ${E2B} gpu`]);
+    });
+
+    it('does not count a kill while the app is in the background', async () => {
+      const {engine, storage} = await answering();
+      await engine.noteForeground(false);
+      expect((await relaunch(storage)).engine.notices).toEqual([]);
+    });
+
+    it('marks the answer again when the app comes back', async () => {
+      const {engine, storage} = await answering();
+      await engine.noteForeground(false);
+      await engine.noteForeground(true);
+      expect(
+        noticeOf((await relaunch(storage)).engine, 'crash_recovered'),
+      ).toBeDefined();
+    });
   });
 });
 
@@ -948,6 +1039,7 @@ describe('observation', () => {
   });
 
   it('runs on Android with the OpenCL weights', async () => {
+    setAndroidOpenCl(true);
     const {engine, backend} = await start(android(15, 6));
     await engine.getStarted();
     expect(engine.deviceClass).toBe('E');

@@ -17,6 +17,7 @@
  * from a neutral stand-in until the engine exists and are not mounted.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {reaction} from 'mobx';
 
 import {FakeVoice} from '../contracts/fakes';
 import type {VoiceEngine} from '../engine/voice';
@@ -34,6 +35,7 @@ import {whisperTierFor} from '../engine/voice/stt/select';
 import type {AsrTier} from '../../services/asr';
 import {voiceError} from '../engine/voice/types';
 import {asVoicePort} from '../ui/voice/port';
+import {dictationInstall} from './dictationSetup';
 
 const STORAGE_KEY = 'antichat.voice.v1';
 
@@ -84,6 +86,8 @@ async function readyApple(
 export type DictationSetup =
   | {phase: 'idle'}
   | {phase: 'downloading'; fraction: number}
+  /** The model asked for at first run is still on its way. */
+  | {phase: 'preparing'; fraction: number | null}
   | {phase: 'loading'};
 
 export interface LazyVoicePort extends VoicePort {
@@ -117,6 +121,7 @@ export function createLazyVoicePort(): LazyVoicePort {
   let setup: DictationSetup = {phase: 'idle'};
   let own: DictationState = {status: 'idle'};
   let cancelled = false;
+  let taps = 0;
   let stored: StoredVoice = {
     voiceId: null,
     rate: 1,
@@ -158,11 +163,15 @@ export function createLazyVoicePort(): LazyVoicePort {
     if (showProgress) {
       set({status: 'starting'}, {phase: 'downloading', fraction: 0});
     }
-    await whisperAsrEngine.downloadModel(tier, fraction => {
-      if (showProgress) {
-        set({status: 'starting'}, {phase: 'downloading', fraction});
-      }
-    });
+    await whisperAsrEngine.downloadModel(
+      tier,
+      fraction => {
+        if (showProgress) {
+          set({status: 'starting'}, {phase: 'downloading', fraction});
+        }
+      },
+      {baseUrl: dictationInstall.baseUrl},
+    );
   };
 
   const create = async (
@@ -241,7 +250,27 @@ export function createLazyVoicePort(): LazyVoicePort {
     },
     async startDictation() {
       cancelled = false;
+      const ticket = ++taps;
       let engine = inner;
+      if (!engine && dictationInstall.awaited) {
+        // Opted in at first run and still arriving: wait for it instead of
+        // fetching it a second time or failing.
+        const show = () =>
+          set(
+            {status: 'starting'},
+            {phase: 'preparing', fraction: dictationInstall.fraction},
+          );
+        show();
+        const stop = reaction(() => dictationInstall.fraction, show);
+        try {
+          await dictationInstall.settled();
+        } finally {
+          stop();
+        }
+        if (cancelled || ticket !== taps) {
+          return;
+        }
+      }
       if (!engine) {
         set({status: 'starting'});
         try {
@@ -294,7 +323,7 @@ export function createLazyVoicePort(): LazyVoicePort {
       if (inner) {
         return inner.cancelDictation();
       }
-      set({status: 'idle'});
+      set({status: 'idle'}, {phase: 'idle'});
     },
   };
 

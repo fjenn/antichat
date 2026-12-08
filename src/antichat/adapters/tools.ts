@@ -9,6 +9,7 @@
 import {Emitter} from '../contracts/common';
 import type {Connectivity} from '../contracts/connectivity';
 import type {ToolsPort, ToolView} from '../contracts/tools';
+import {webSearchSwitch} from '../engine/tools/webSwitch';
 
 const NEW_CHAT = '\u0000new';
 const EMPTY: readonly string[] = Object.freeze([]);
@@ -20,10 +21,13 @@ export class SearchSwitchTools extends Emitter implements ToolsPort {
   constructor(private readonly connectivity: Connectivity) {
     super();
     this.rebuild();
-    connectivity.subscribe(() => {
+    const refresh = () => {
       this.rebuild();
       this.emit();
-    });
+    };
+    connectivity.subscribe(refresh);
+    // Settings > Advanced "Web search" off: the + sheet has no Search entry.
+    webSearchSwitch.subscribe(refresh);
   }
 
   activeToolIds(conversationId: string | null): readonly string[] {
@@ -51,6 +55,16 @@ export class SearchSwitchTools extends Emitter implements ToolsPort {
 
   private rebuild(): void {
     const online = this.connectivity.online;
+    if (!webSearchSwitch.allowed) {
+      this.tools = [];
+      this.active.forEach((ids, key) =>
+        this.active.set(
+          key,
+          ids.filter(id => id !== 'search'),
+        ),
+      );
+      return;
+    }
     this.tools = [
       {
         id: 'search',

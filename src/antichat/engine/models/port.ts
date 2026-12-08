@@ -88,6 +88,13 @@ export type ModelNotice =
       from: string;
       to: string;
     }
+  /** The app closed in native code last time; a safer setting is used now. */
+  | {
+      id: string;
+      kind: 'crash_recovered';
+      needsAnswer: false;
+      modelId: string;
+    }
   /** Free space is too small for the phone's proper model. */
   | {
       id: string;

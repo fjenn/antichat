@@ -16,6 +16,7 @@ export const voiceStrings = {
     retry: 'Try again',
     micBusy: 'The microphone is not available right now.',
     noModel: 'Dictation needs its speech model first.',
+    preparing: 'Preparing dictation…',
   },
   readAloud: {
     play: 'Read aloud',

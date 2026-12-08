@@ -1,5 +1,6 @@
 import React, {forwardRef, useImperativeHandle, useRef} from 'react';
 import {View} from 'react-native';
+import {observer} from 'mobx-react';
 import {StyleSheet} from 'react-native-unistyles';
 
 import {getPorts, usePort} from '../../adapters';
@@ -19,6 +20,10 @@ import {V1} from '../../app/scope';
 import type {ToolView} from '../../contracts';
 import {s as connectorStrings} from '../connectors/strings';
 import {TOOL_ICONS, toolName} from './toolKinds';
+import {
+  locationSwitch,
+  requestLocationPermission,
+} from '../../engine/tools/locationSwitch';
 
 /** Tool kinds the first version leaves out of the sheet. */
 const OUT_OF_SCOPE: Partial<Record<ToolView['kind'], boolean>> = {
@@ -124,6 +129,7 @@ export const AttachSheet = forwardRef<SheetHandle, AttachSheetProps>(
           </View>
         ) : null}
         <View style={styles.tools}>
+          <LocationRow conversationId={conversationId} />
           <ListRow
             testID="attach-apps"
             icon="apps"
@@ -146,6 +152,59 @@ export const AttachSheet = forwardRef<SheetHandle, AttachSheetProps>(
     );
   },
 );
+
+/**
+ * The chat's Location switch: on by default while Settings allows location
+ * (hidden when Settings says no); greyed with a hint when the phone says no. The first tap of a
+ * never-asked phone shows the system prompt.
+ */
+const LocationRow = observer(function Location({
+  conversationId,
+}: {
+  conversationId: string | null;
+}) {
+  const t = useT();
+  const {allowed, permission} = locationSwitch;
+  if (!allowed) {
+    // Settings (Advanced or Privacy) turned location off app-wide.
+    return null;
+  }
+  const blocked = permission === 'denied';
+  const on = !blocked && locationSwitch.isOnForChat(conversationId);
+  const subtitle =
+    permission === 'denied'
+      ? t('composer.locationDenied')
+      : permission === 'unknown'
+        ? t('composer.locationAsk')
+        : on
+          ? t('composer.locationOnHint')
+          : t('composer.locationOffHint');
+  return (
+    <ListRow
+      testID={`tool-location-${on ? 'on' : 'off'}`}
+      icon="location"
+      title={t('composer.location')}
+      subtitle={subtitle}
+      titleLines={1}
+      disabled={blocked}
+      selected={on}
+      trailing={on ? <Icon name="check" size={20} color="accent" /> : null}
+      onPress={() => {
+        if (permission === 'unknown') {
+          requestLocationPermission()
+            .then(answer => {
+              if (answer === 'granted') {
+                locationSwitch.setForChat(conversationId, true);
+              }
+            })
+            .catch(() => {});
+          return;
+        }
+        locationSwitch.setForChat(conversationId, !on);
+      }}
+    />
+  );
+});
 
 const styles = StyleSheet.create(theme => ({
   sources: {

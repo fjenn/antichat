@@ -32,6 +32,7 @@ import {
 } from './policy/calibration';
 import {decideDownload, NetworkStatus, planFirstRun} from './policy/download';
 import {
+  AttemptKind,
   InitAttempt,
   InitChainError,
   LoadJournal,
@@ -48,6 +49,7 @@ import {
   selectModel,
   selectUnrestricted,
   stepDown,
+  wantsVision,
 } from './policy/select';
 import type {
   EnginePhase,
@@ -121,6 +123,8 @@ export interface ModelEngineOptions<C> {
   storage?: KeyValueStorage;
   /** Without a store the bundled catalogue is used. */
   catalogStore?: CatalogStore;
+  /** App version and build; a new one forgets earlier native crashes. */
+  appBuild?: string;
   now?: () => number;
 }
 
@@ -165,8 +169,15 @@ export class ModelEngine<C = unknown> implements ModelPort {
   private readonly starting = new Set<string>();
   /** Models whose download should end in a load, across failures and retries. */
   private readonly loadWhenInstalled = new Set<string>();
-  private context: {modelId: string; handle: C; choice: ModelChoice} | null =
-    null;
+  private context: {
+    modelId: string;
+    handle: C;
+    choice: ModelChoice;
+    attempt: AttemptKind;
+  } | null = null;
+  /** An answer is streaming; the journal marks it while the app is in front. */
+  private generating = false;
+  private inFront = true;
   private meter: SpeedMeter | null = null;
   private releaseWhenIdle = false;
   private recentReleases: number[] = [];
@@ -287,19 +298,51 @@ export class ModelEngine<C = unknown> implements ModelPort {
     }
     await this.loadPersisted();
 
-    // A load that never finished means the app died in it.
+    // A load or an answer that never finished means the app died in native
+    // code. The journal skips that attempt from now on (GPU -> CPU -> CPU with
+    // the smallest context); with none left the model is too big here.
     const crash = await this.journal.recoverFromCrash();
-    if (crash && crash.kind.startsWith('cpu')) {
-      // Even the CPU attempt killed the app: the model is too big here.
-      await this.demote(crash.modelId, 'crashed');
-    }
 
     const snapshot = await this.backend.readDevice();
+    // An app or OS update may fix what crashed: give every setup a new try.
+    const updated = await this.journal.resetIfChanged(
+      `${this.options.appBuild ?? ''}/${snapshot.osVersion}`,
+    );
+    if (updated) {
+      for (const [id, reason] of Object.entries(this.persisted.demoted)) {
+        if (reason === 'crashed') {
+          delete this.persisted.demoted[id];
+        }
+      }
+      this.savePersisted();
+    }
     const device = classifyDevice(snapshot, this.catalog);
     this.mutate(() => {
       this.device = device;
     });
     this.reselect();
+    if (crash) {
+      const choice = this.choiceFor(crash.modelId);
+      const left = choice
+        ? planInitAttempts(
+            device,
+            choice.model,
+            choice.shape,
+            this.catalog.policy,
+            {
+              crashed: await this.journal.crashedKinds(crash.modelId),
+            },
+          )
+        : [];
+      if (left.length === 0) {
+        await this.demote(crash.modelId, 'crashed');
+      }
+      this.notify({
+        kind: 'crash_recovered',
+        needsAnswer: false,
+        modelId: crash.modelId,
+      });
+    }
     await this.reconcileInstalled();
     this.mutate(() => {
       this.phase = 'ready';
@@ -676,7 +719,12 @@ export class ModelEngine<C = unknown> implements ModelPort {
             kind: attempt.kind,
           }),
       });
-      this.context = {modelId, handle: result.context, choice};
+      this.context = {
+        modelId,
+        handle: result.context,
+        choice,
+        attempt: result.attempt.kind,
+      };
       const known = this.persisted.calibration[modelId];
       this.meter = known
         ? null
@@ -793,7 +841,40 @@ export class ModelEngine<C = unknown> implements ModelPort {
     }
   }
 
+  /**
+   * Chat is about to run a completion. Marked in the load journal, so a native
+   * crash while answering steps down like a crash during the load.
+   */
+  async noteGenerationStarted(): Promise<void> {
+    this.generating = true;
+    await this.markGeneration();
+  }
+
+  /**
+   * The app left the screen or came back. A kill in the background (the user
+   * swiping the app away, the OS reclaiming memory) is not a crash, so the
+   * mark is only kept while the app is in front.
+   */
+  async noteForeground(inFront: boolean): Promise<void> {
+    this.inFront = inFront;
+    if (inFront) {
+      await this.markGeneration();
+    } else {
+      await this.journal.finish();
+    }
+  }
+
+  private async markGeneration(): Promise<void> {
+    if (this.generating && this.inFront && this.context) {
+      await this.journal.begin(this.context.modelId, this.context.attempt);
+    }
+  }
+
   async noteGenerationFinished(): Promise<void> {
+    if (this.generating) {
+      this.generating = false;
+      await this.journal.finish();
+    }
     this.meter?.endSegment();
     if (this.releaseWhenIdle) {
       await this.unload();
@@ -960,8 +1041,7 @@ export class ModelEngine<C = unknown> implements ModelPort {
     if (!model || isRevoked(this.catalog, model)) {
       return null;
     }
-    const wantVision = getClass(this.catalog, device.deviceClass).features
-      .vision;
+    const wantVision = wantsVision(getClass(this.catalog, device.deviceClass));
     return bestShapeFor(model, device, this.catalog, wantVision);
   }
 

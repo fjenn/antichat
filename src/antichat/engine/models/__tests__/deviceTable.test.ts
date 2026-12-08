@@ -4,9 +4,17 @@ import path from 'path';
 import {bundledCatalog} from '../catalog/bundledCatalog';
 import {getClass} from '../catalog/lookup';
 import {classifyDevice} from '../device/classify';
-import {selectModel, selectUnrestricted} from '../policy/select';
+import {
+  selectModel,
+  selectUnrestricted,
+  setVisionInApp,
+} from '../policy/select';
 
 import {PhoneCase, PHONES} from './fixtures/phones';
+
+// The table shows the catalogue's vision rules; the app itself has vision off.
+beforeAll(() => setVisionInApp(true));
+afterAll(() => setVisionInApp(false));
 
 /**
  * The policy at a glance: about thirty real phones, each with the class and

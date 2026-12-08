@@ -17,13 +17,17 @@ export type EngineDevStep =
   | {type: 'ingest'; file: string; scope?: 'chat' | 'new'}
   /** Embed two texts and report their cosine (embedder check). */
   | {type: 'embed'; texts: string[]}
-  | {type: 'wait'; ms: number};
+  | {type: 'wait'; ms: number}
+  /** Ask for location the way the + sheet's Location item does. */
+  | {type: 'locationPermission'};
 
 export interface EngineDevConfig extends Omit<ModelDevConfig, 'auto'> {
   auto: 'engine';
   steps?: EngineDevStep[];
   /** Also install the embedder (off in the first version). */
   embeddings?: boolean;
+  /** Install connectors (the app root's ConnectorsHost does in the app). */
+  connectors?: boolean;
   /** Load this catalogue model instead of the class default. */
   model?: string;
 }

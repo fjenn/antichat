@@ -12,6 +12,9 @@ import {
 import {MemoryStorage} from '../storage';
 
 import {android, GB, ios, PHONE, profile} from './fixtures/devices';
+import {setAndroidOpenCl} from '../device/classify';
+
+afterEach(() => setAndroidOpenCl(false));
 
 const policy = bundledCatalog.policy;
 const e4b = getModel(bundledCatalog, 'gemma-4-e4b-qat') as CatalogModel;
@@ -70,6 +73,7 @@ describe('init plan', () => {
   });
 
   it('uses the Adreno cap and the Android timeout', () => {
+    setAndroidOpenCl(true);
     const s25 = profile(android(11.2, 5));
     const attempts = planInitAttempts(
       s25,

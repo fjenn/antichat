@@ -7,10 +7,18 @@ import {
   contextCandidates,
   selectModel,
   selectUnrestricted,
+  setVisionInApp,
   stepDown,
 } from '../policy/select';
 
 import {android, GB, ios, MB, PHONE, profile} from './fixtures/devices';
+import {setAndroidOpenCl} from '../device/classify';
+
+// These suites cover the vision rules; the app itself has vision off.
+beforeAll(() => setVisionInApp(true));
+afterAll(() => setVisionInApp(false));
+
+afterEach(() => setAndroidOpenCl(false));
 
 const catalog = bundledCatalog;
 const model = (id: string) => getModel(catalog, id) as CatalogModel;
@@ -112,6 +120,7 @@ describe('default model per class', () => {
   });
 
   it('picks the Q4_0 weights on an OpenCL phone', () => {
+    setAndroidOpenCl(true);
     const selection = selectModel(PHONE.E(), catalog);
     expect(selection.shape.backend).toBe('opencl');
     expect(selection.files[0].path).toBe('Qwen3.5-9B-Q4_0.gguf');
@@ -362,5 +371,18 @@ describe('shapes', () => {
     expect(
       bestShapeFor(nineB, PHONE.DRaised(), catalog, true, true)?.shape,
     ).toMatchObject({contextSize: 16384, vision: true});
+  });
+});
+
+describe('vision while the app takes no images', () => {
+  it('loads no projector', () => {
+    setVisionInApp(false);
+    try {
+      const selection = selectModel(PHONE.D(), catalog);
+      expect(selection.shape.vision).toBe(false);
+      expect(selection.files.some(f => f.path.includes('mmproj'))).toBe(false);
+    } finally {
+      setVisionInApp(true);
+    }
   });
 });

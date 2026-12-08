@@ -112,6 +112,11 @@ export function EngineDevScreen({config}: {config: EngineDevConfig}) {
         onStep: step => steps.push(step),
       });
       log.event('engine_installed', {steps, failed: engine.failed});
+      if (config.connectors) {
+        const store = require('../mcp/install').installConnectors();
+        await store.load();
+        log.event('connectors', {connected: store.connectedSlugs});
+      }
       const models = runtime.engine;
       if (config.model) {
         const id = config.model;

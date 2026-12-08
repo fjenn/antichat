@@ -4,7 +4,8 @@
  *
  * In an offline chat
  *  - no tool that can reach the network is offered or run (web search, page
- *    reader, weather, image search, connectors, location);
+ *    reader, weather, image search, connectors). Location stays: it reads
+ *    the phone's own position and sends nothing in an offline chat;
  *  - memory is read-only: saved memories may be used, nothing new is written
  *    (no save/forget tools, no extraction, no digest);
  *  - the chat is saved in history like any other, with a small marker.
@@ -28,7 +29,6 @@ export const NETWORK_TOOL_NAMES: ReadonlySet<string> = new Set([
   'read_url',
   'image_search',
   'weather',
-  'get_location',
 ]);
 
 /** Memory writes: off in an offline chat (memory is read-only there). */

@@ -50,6 +50,10 @@ interface AntiChatNativeModule {
   getDownloads?(): Promise<NativeDownloadInfo[]>;
   /** UIKit's own application state (see the Swift comment). */
   applicationState?(): Promise<'active' | 'inactive' | 'background'>;
+  /** Android only: why recent runs ended, own log lines, the phone. */
+  diagnostics?(): Promise<Record<string, unknown>>;
+  /** Android only: the action of the intent that launched the app. */
+  launchAction?(): Promise<string | null>;
   // both
   hashFile(path: string, token: string): Promise<string>;
   memoryInfo(): Promise<NativeMemoryInfo>;

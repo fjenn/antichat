@@ -64,6 +64,7 @@ export type GpuUnavailableReason =
   | 'no_adreno'
   | 'adreno_too_old'
   | 'missing_cpu_features'
+  | 'opencl_off'
   | 'low_memory';
 
 export interface GpuHint {

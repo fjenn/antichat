@@ -1,11 +1,12 @@
 /**
- * `get_location`: where the phone is, coarsely, and the local time there.
- * For "near me", "weather here", "what time is it here".
+ * `get_location`: where the phone is, as a street address, and the local
+ * time there. For "where am I", "near me", "weather here".
  *
- * The first call asks for the system location permission. Position is
- * rounded to 0.1° (about 11 km) before anything else sees it. Online, the
- * rounded position is turned into a city name (OpenStreetMap Nominatim,
- * keyless); offline the tool still answers with coordinates and time. Once
+ * The first call asks for the system location permission. The model runs on
+ * the phone, so it gets the precise position (rounded to 4 decimals, about
+ * 10 m). Online, the position is turned into an address (OpenStreetMap
+ * Nominatim, keyless); offline, and always in an offline chat (nothing
+ * leaves the phone there), the tool answers with coordinates and time. Once
  * the user says no, the tool stops asking and tells the model to ask for a
  * place name instead.
  *
@@ -13,11 +14,13 @@
  * coarse-location entries in the manifest / Info.plist (integration lane).
  * Without them the tool answers "not available" and nothing breaks.
  */
+import {chatOfTurn, isOfflineChat} from '../../offline';
 import {isOnline} from '../connectivity';
+import {locationSwitch} from '../locationSwitch';
 import type {AntichatTool} from '../types';
 
 export type LocationFix =
-  | {status: 'ok'; latitude: number; longitude: number}
+  | {status: 'ok'; latitude: number; longitude: number; accuracy?: number}
   | {status: 'denied' | 'unavailable'};
 
 export interface LocationProvider {
@@ -35,7 +38,15 @@ const REVERSE = 'https://nominatim.openstreetmap.org/reverse';
 /** City-level rounding: one decimal of a degree. */
 export const coarse = (value: number): number => Math.round(value * 10) / 10;
 
+/** Street-level rounding: four decimals of a degree (about 10 m). */
+export const precise = (value: number): number =>
+  Math.round(value * 10_000) / 10_000;
+
 export interface Place {
+  /** House number and street, when the lookup found one. */
+  street?: string;
+  /** Neighbourhood or district. */
+  area?: string;
   city?: string;
   region?: string;
   country?: string;
@@ -52,7 +63,7 @@ export async function reverseGeocode(
 ): Promise<Place> {
   const fetchImpl = options.fetchImpl ?? (fetch as unknown as LocationFetch);
   const response = await fetchImpl(
-    `${REVERSE}?format=jsonv2&zoom=10&addressdetails=1&lat=${latitude}&lon=${longitude}` +
+    `${REVERSE}?format=jsonv2&zoom=18&addressdetails=1&lat=${latitude}&lon=${longitude}` +
       `&accept-language=${encodeURIComponent((options.locale ?? 'en').slice(0, 2))}`,
     {signal: options.signal, headers: {'User-Agent': 'AntiChat/0.1'}},
   );
@@ -60,7 +71,16 @@ export async function reverseGeocode(
     throw new Error(`place lookup failed (${response.status})`);
   }
   const address = (await response.json())?.address ?? {};
+  const street = [address.road ?? address.pedestrian, address.house_number]
+    .filter(Boolean)
+    .join(' ');
   return {
+    street: street || undefined,
+    area:
+      address.suburb ??
+      address.neighbourhood ??
+      address.quarter ??
+      address.city_district,
     city:
       address.city ??
       address.town ??
@@ -97,18 +117,20 @@ export const LOCATION_UNAVAILABLE_TEXT =
 export const LOCATION_OFF_TEXT =
   'The user switched location off in Settings. Ask them which city or place they mean.';
 
+export const LOCATION_CHAT_OFF_TEXT =
+  'The user switched location off for this chat. Ask them which city or place they mean.';
+
 /**
  * Settings > Privacy "Use my location". Off: the tool is never offered and
- * answers without asking the system for a position if called anyway.
+ * answers without asking the system for a position if called anyway. The
+ * per-chat switch and the permission live in `../locationSwitch`.
  */
-let locationAllowed = true;
-
 export function setLocationAllowed(allowed: boolean): void {
-  locationAllowed = allowed;
+  locationSwitch.setAllowed(allowed);
 }
 
 export function isLocationAllowed(): boolean {
-  return locationAllowed;
+  return locationSwitch.allowed;
 }
 
 export interface LocationToolOptions {
@@ -125,7 +147,7 @@ export function createLocationTool(
   return {
     name: 'get_location',
     description:
-      'The user\'s current city (approximate) and local time. Use for "near me", "here" or local weather when no place is named.',
+      'The user\'s current street address, city and local time. Use for "where am I", "near me", "here" or local weather when no place is named.',
     parameters: {type: 'object', properties: {}, additionalProperties: false},
     kind: 'local',
     tier: 'deferred',
@@ -147,10 +169,14 @@ export function createLocationTool(
     example: {},
     normalize: () => ({}),
     async execute(_args, context) {
-      if (!locationAllowed) {
+      if (!locationSwitch.allowed) {
         return {text: LOCATION_OFF_TEXT};
       }
-      if (denied) {
+      const chatId = chatOfTurn(context.turnId);
+      if (!locationSwitch.isOnForChat(chatId)) {
+        return {text: LOCATION_CHAT_OFF_TEXT};
+      }
+      if (denied || locationSwitch.permission === 'denied') {
         return {text: LOCATION_DENIED_TEXT};
       }
       const provider = options.provider ?? platformLocation();
@@ -162,15 +188,18 @@ export function createLocationTool(
       }
       if (fix.status === 'denied') {
         denied = true;
+        locationSwitch.setPermission('denied');
         return {text: LOCATION_DENIED_TEXT};
       }
       if (fix.status !== 'ok') {
         return {text: LOCATION_UNAVAILABLE_TEXT, isError: true};
       }
-      const latitude = coarse(fix.latitude);
-      const longitude = coarse(fix.longitude);
+      locationSwitch.setPermission('granted');
+      const latitude = precise(fix.latitude);
+      const longitude = precise(fix.longitude);
       let place: Place = {};
-      if ((options.online ?? isOnline)()) {
+      // An offline chat sends nothing anywhere: no place-name lookup.
+      if ((options.online ?? isOnline)() && !isOfflineChat(chatId)) {
         try {
           place = await reverseGeocode(latitude, longitude, {
             fetchImpl: options.fetchImpl,
@@ -181,14 +210,20 @@ export function createLocationTool(
           // No name: the coordinates still answer the question.
         }
       }
-      const name = [place.city, place.region, place.country]
+      const name = [
+        place.street,
+        place.area,
+        place.city,
+        place.region,
+        place.country,
+      ]
         .filter((part, index, all) => part && all.indexOf(part) === index)
         .join(', ');
       const time = localTime(context.now, context.timeZone, context.locale);
       return {
         text:
-          `Approximate location: ${name || 'city unknown'} ` +
-          `(latitude ${latitude}, longitude ${longitude}, accurate to about 10 km). ` +
+          `Location: ${name || 'address unknown'} ` +
+          `(latitude ${latitude}, longitude ${longitude}${accuracyText(fix.accuracy)}). ` +
           `Local time: ${time}${context.timeZone ? ` (${context.timeZone})` : ''}.` +
           (place.city
             ? ` For weather, call the weather tool with place "${place.city}".`
@@ -198,7 +233,29 @@ export function createLocationTool(
   };
 }
 
+function accuracyText(meters?: number): string {
+  if (!meters || !(meters > 0)) {
+    return '';
+  }
+  return meters >= 1000
+    ? `, accurate to about ${Math.round(meters / 1000)} km`
+    : `, accurate to about ${Math.max(10, Math.round(meters / 10) * 10)} m`;
+}
+
 let platform: LocationProvider | null = null;
+
+/** iOS: the system's answer so far (`AntiChatNative.locationAuthorization`). */
+export async function iosAuthorization(
+  RN: any,
+): Promise<'granted' | 'denied' | 'unknown'> {
+  try {
+    const status =
+      await RN?.NativeModules?.AntiChatNative?.locationAuthorization?.();
+    return status === 'granted' || status === 'denied' ? status : 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
 
 /**
  * The phone's location service. The native module is optional: when the
@@ -221,9 +278,15 @@ export function platformLocation(): LocationProvider {
       }
       if (RN.Platform.OS === 'android') {
         const permission =
-          RN.PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION;
+          RN.PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION;
         const answer = await RN.PermissionsAndroid.request(permission);
-        if (answer !== RN.PermissionsAndroid.RESULTS.GRANTED) {
+        // Android 12+ lets the user grant only the approximate position.
+        const coarseOk =
+          answer !== RN.PermissionsAndroid.RESULTS.GRANTED &&
+          (await RN.PermissionsAndroid.check(
+            RN.PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION,
+          ));
+        if (answer !== RN.PermissionsAndroid.RESULTS.GRANTED && !coarseOk) {
           return {status: 'denied'};
         }
       }
@@ -235,19 +298,32 @@ export function platformLocation(): LocationProvider {
                 status: 'ok',
                 latitude: position.coords.latitude,
                 longitude: position.coords.longitude,
+                accuracy: position.coords.accuracy,
               }),
             // code 1 = PERMISSION_DENIED
             (error: any) =>
               resolve({status: error?.code === 1 ? 'denied' : 'unavailable'}),
-            {enableHighAccuracy: false, timeout: 20_000, maximumAge: 600_000},
+            {enableHighAccuracy: true, timeout: 20_000, maximumAge: 60_000},
           );
-        if (RN.Platform.OS === 'ios' && Geolocation.requestAuthorization) {
-          Geolocation.requestAuthorization(read, () =>
-            resolve({status: 'denied'}),
-          );
-        } else {
+        if (RN.Platform.OS !== 'ios' || !Geolocation.requestAuthorization) {
           read();
+          return;
         }
+        // The module answers requestAuthorization only when the status
+        // changes. Once the user has decided (here, in the + sheet or in
+        // Settings) its callbacks never fire and the tool hung until its
+        // 60 s timeout: read straight away unless the system has not asked.
+        iosAuthorization(RN).then(status => {
+          if (status === 'granted') {
+            read();
+          } else if (status === 'denied') {
+            resolve({status: 'denied'});
+          } else {
+            Geolocation.requestAuthorization(read, () =>
+              resolve({status: 'denied'}),
+            );
+          }
+        });
       });
     },
   };

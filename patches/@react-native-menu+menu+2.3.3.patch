@@ -1,3 +1,110 @@
+diff --git a/node_modules/@react-native-menu/menu/android/src/main/java/com/reactnativemenu/MenuView.kt b/node_modules/@react-native-menu/menu/android/src/main/java/com/reactnativemenu/MenuView.kt
+index cdbe544..01e7ac8 100644
+--- a/node_modules/@react-native-menu/menu/android/src/main/java/com/reactnativemenu/MenuView.kt
++++ b/node_modules/@react-native-menu/menu/android/src/main/java/com/reactnativemenu/MenuView.kt
+@@ -192,13 +192,19 @@ class MenuView(private val mContext: ReactContext) : ReactViewGroup(mContext) {
+       }
+     }
+ 
+-    // Handle menuState for checkable items
+-    when (menuState) {
+-      "on", "off" -> {
++    // ANTICHAT: a chosen item shows a check mark in the icon column, as on iOS, instead of
++    // Material's checkbox (drawn in the theme's accent, not the app's).
++    menuItem.isCheckable = false
++    if (menuState == "on") {
++      val checkId = getDrawableIdWithName("antichat_menu_check")
++      if (checkId != 0) {
++        val check = resources.getDrawable(checkId, context.theme).mutate()
++        check.setTintList(ColorStateList.valueOf(imageColor ?: titleColor ?: Color.GRAY))
++        menuItem.icon = check
++      } else {
+         menuItem.isCheckable = true
+-        menuItem.isChecked = menuState == "on"
++        menuItem.isChecked = true
+       }
+-      else -> menuItem.isCheckable = false
+     }
+ 
+     // On Android SubMenu cannot contain another SubMenu, so even if there are subactions provided
+@@ -248,13 +254,39 @@ class MenuView(private val mContext: ReactContext) : ReactViewGroup(mContext) {
+       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+         mPopupMenu.setForceShowIcon(true)
+       }
++      // ANTICHAT: an inline group (displayInline) is a section: its items are listed in place,
++      // set apart by dividers, as UIMenu does on iOS. Every other item stays in the current group.
++      var group = 0
+       var i = 0
+       while (i < getActionsCount) {
+         if (!mActions.isNull(i)) {
+           val item = mActions.getMap(i)
++          val inline = item != null && item.hasKey("subactions") && !item.isNull("subactions") &&
++            item.hasKey("displayInline") && !item.isNull("displayInline") && item.getBoolean("displayInline")
++          if (inline) {
++            group += 1
++            val subactions = item!!.getArray("subactions")!!
++            for (j in 0 until subactions.size()) {
++              if (subactions.isNull(j)) continue
++              val config = subactions.getMap(j)
++              val actionId = config?.getString("id")
++              val sectionItem = mPopupMenu.menu.add(group, Menu.NONE, Menu.NONE, config?.getString("title"))
++              prepareMenuItem(sectionItem, config)
++              sectionItem.setOnMenuItemClickListener {
++                mIsMenuDisplayed = false
++                val dispatcher = UIManagerHelper.getEventDispatcherForReactTag(mContext, id)
++                val surfaceId: Int = UIManagerHelper.getSurfaceId(this)
++                dispatcher?.dispatchEvent(MenuOnPressActionEvent(surfaceId, id, actionId, id))
++                true
++              }
++            }
++            group += 1
++            i++
++            continue
++          }
+           val menuItem = when (item != null && item.hasKey("subactions") && !item.isNull("subactions")) {
+-            true -> mPopupMenu.menu.addSubMenu(Menu.NONE, Menu.NONE, i, item.getString("title")).item
+-            else -> mPopupMenu.menu.add(Menu.NONE, Menu.NONE, i, item?.getString("title"))
++            true -> mPopupMenu.menu.addSubMenu(group, Menu.NONE, i, item.getString("title")).item
++            else -> mPopupMenu.menu.add(group, Menu.NONE, i, item?.getString("title"))
+           }
+           prepareMenuItem(menuItem, item)
+           menuItem.setOnMenuItemClickListener {
+@@ -277,6 +309,7 @@ class MenuView(private val mContext: ReactContext) : ReactViewGroup(mContext) {
+         }
+         i++
+       }
++      alignMenuItems()
+       mPopupMenu.setOnDismissListener {
+         mIsMenuDisplayed = false
+         val dispatcher = UIManagerHelper.getEventDispatcherForReactTag(mContext, id)
+@@ -291,6 +324,27 @@ class MenuView(private val mContext: ReactContext) : ReactViewGroup(mContext) {
+     }
+   }
+ 
++  // ANTICHAT: dividers between sections, and an empty icon for items without one when others have
++  // an icon (a check mark, a glyph), so every title starts at the same place.
++  private fun alignMenuItems() {
++    val menu = mPopupMenu.menu
++    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
++      menu.setGroupDividerEnabled(true)
++    }
++    var sample: android.graphics.drawable.Drawable? = null
++    for (k in 0 until menu.size()) {
++      sample = sample ?: menu.getItem(k).icon
++    }
++    val blank = sample?.constantState?.newDrawable()?.mutate() ?: return
++    blank.alpha = 0
++    for (k in 0 until menu.size()) {
++      val menuItem = menu.getItem(k)
++      if (menuItem.icon == null) {
++        menuItem.icon = blank
++      }
++    }
++  }
++
+   private fun updateTouchDelegate() {
+     post {
+       val hitRect = Rect()
 diff --git a/node_modules/@react-native-menu/menu/ios/NewArch/MenuView.mm b/node_modules/@react-native-menu/menu/ios/NewArch/MenuView.mm
 index 424637a..1e074bb 100644
 --- a/node_modules/@react-native-menu/menu/ios/NewArch/MenuView.mm

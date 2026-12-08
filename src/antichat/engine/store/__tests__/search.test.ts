@@ -50,6 +50,12 @@ describe('search', () => {
       mark('a b c d e f g h i j needle k l m n o p q r s t u v w', 'needle'),
     ).toBe('…f g h i j [needle] k l m n o p q r s…');
     expect(mark('', 'x')).toBe('');
+    expect(
+      mark(
+        '| Tea Kind | Origin |\n|---|---|\n| **Green** tea | China |',
+        'tea',
+      ),
+    ).toBe('[Tea] Kind, Origin Green [tea], China');
     expect(buildFtsQuery('***')).toBeNull();
     expect(parseMarked('a \u0001b\u0002 c')).toEqual([
       {text: 'a ', match: false},

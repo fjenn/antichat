@@ -109,6 +109,9 @@ export class WhisperAsrEngine implements AsrEngine {
   async downloadModel(
     tier: AsrTier,
     onProgress?: AsrProgressCallback,
+    // ANTICHAT: a dev file server in place of Hugging Face; the job id so
+    // first run can stop (pause) the download.
+    antichat?: {baseUrl?: string; onJob?: (jobId: number) => void},
   ): Promise<void> {
     const manifest = ASR_TIERS[tier];
     const parentDir = this.getParentDir();
@@ -121,8 +124,13 @@ export class WhisperAsrEngine implements AsrEngine {
     await RNFS.mkdir(tierDir, {NSURLIsExcludedFromBackupKey: true});
 
     try {
-      const result = await RNFS.downloadFile({
-        fromUrl: manifest.modelUrl,
+      const job = RNFS.downloadFile({
+        fromUrl: antichat?.baseUrl
+          ? manifest.modelUrl.replace(
+              'https://huggingface.co',
+              antichat.baseUrl,
+            )
+          : manifest.modelUrl,
         toFile: this.getModelPath(tier),
         background: false,
         discretionary: false,
@@ -135,7 +143,9 @@ export class WhisperAsrEngine implements AsrEngine {
           const contentLength = res.contentLength || manifest.estimatedBytes;
           onProgress(Math.min(1, res.bytesWritten / contentLength));
         },
-      }).promise;
+      });
+      antichat?.onJob?.(job.jobId);
+      const result = await job.promise;
 
       if (result.statusCode !== 200) {
         throw new Error(

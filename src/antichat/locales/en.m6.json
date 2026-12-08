@@ -76,6 +76,7 @@
       "storageLimited": "Storage is low, so a smaller assistant is being used. Free up {{size}} for the better one.",
       "lowMemory": "Low memory: switched to the faster assistant.",
       "fellBack": "The usual assistant couldn’t start, so the faster one is being used.",
+      "crashRecovered": "AntiChat closed unexpectedly, so it now uses a safer setting.",
       "slowTitle": "Answers are slow on this phone",
       "slowLine": "A smaller assistant would answer faster.",
       "slowSwitch": "Switch",
@@ -368,8 +369,11 @@
     },
     "privacy_": {
       "lead": "AntiChat is built so that your chats never have to leave this phone.",
-      "location": "Use my location",
-      "locationHint": "For “near me” and local weather. Your phone asks first. Off: AntiChat never asks for it.",
+      "location": "Location",
+      "locationHint": "Let AntiChat use your location when it helps answer",
+      "locationAllowed": "Allowed",
+      "locationDenied": "Not allowed in the phone’s settings",
+      "locationNotAsked": "Not asked yet. Your phone asks the first time",
       "staysTitle": "Stays on this phone",
       "stays1": "Everything you type and every answer",
       "stays2": "What you dictate, turned into text on the phone",
@@ -428,7 +432,13 @@
       "storageCase": "Free space",
       "device": "Phone",
       "failure": "Fail once",
-      "startOver": "Start over as a new install"
+      "startOver": "Start over as a new install",
+      "capabilities": "Capabilities",
+      "webSearch": "Web search",
+      "webSearchHint": "Off: AntiChat never searches the web and the + menu hides it.",
+      "location": "Location",
+      "locationHint": "Off: AntiChat never uses your location and the + menu hides it.",
+      "capabilitiesFooter": "Applies to every chat."
     }
   },
   "pick": {
@@ -443,6 +453,48 @@
     "downloadHint": "Downloads the assistant and opens the chat.",
     "other": "Other options",
     "offline": "You’re offline. The download starts when you’re back online.",
-    "start": "Start chatting"
+    "start": "Start chatting",
+    "variantLabel": "Version",
+    "standard": "Standard",
+    "unrestricted": "Unrestricted",
+    "standardHint": "Follows the usual safety guidelines.",
+    "unrestrictedHint": "The same model without built-in refusals. For adults.",
+    "adultConfirm": "I’m 18 or older",
+    "continue": "Continue",
+    "continueHint": "Shows what else you can add before the download starts."
+  },
+  "extras": {
+    "title": "Set up AntiChat",
+    "subtitle": "Your assistant downloads first. Add more now, or later in Settings.",
+    "assistant": "Assistant",
+    "assistantLine": "{{name}} · {{size}}",
+    "included": "Included",
+    "dictation": "Dictation",
+    "dictationLine": "Speak instead of typing · {{size}}",
+    "dictationApple": "Speak instead of typing · downloaded by iOS",
+    "unrestricted": "Unrestricted model",
+    "unrestrictedLine": "The same size without built-in refusals. For adults · {{size}}",
+    "download": "Download · {{size}}",
+    "downloadHint": "Starts the downloads one after the other."
+  },
+  "wait": {
+    "title": "Getting things ready",
+    "subtitle": "You can start chatting as soon as your assistant is ready. The rest continues in the background.",
+    "assistant": "Assistant",
+    "dictation": "Dictation",
+    "unrestricted": "Unrestricted model",
+    "queued": "Waiting",
+    "ready": "Ready",
+    "readyDictation": "Ready · tap the mic to dictate",
+    "readyUnrestricted": "Ready · switch it on from the menu at the top of a chat",
+    "paused": "Paused · {{progress}}",
+    "verifying": "Checking the download",
+    "system": "Downloading through iOS",
+    "offline": "Waiting for a connection",
+    "wifi": "Waiting for Wi-Fi",
+    "useData": "Use mobile data",
+    "failed": "Download didn’t finish",
+    "start": "Start chatting",
+    "startHint": "Opens the chat. Other downloads continue in the background."
   }
 }

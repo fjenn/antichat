@@ -5,6 +5,8 @@ import {observer} from 'mobx-react';
 import {loadBackend} from '../adapters/backend';
 import {loadShellChoice, registerDevMenu, type ShellChoice} from './flags';
 import {preferences} from './preferences';
+import {sendLaunchReport} from './diagnostics';
+import {runSelfTestIfAsked} from './selftest';
 
 export interface AntiChatGateProps {
   /** Upstream's root, shown only when a debug build asks for it. */
@@ -28,6 +30,8 @@ export const AntiChatGate = observer(function Gate({
 
   useEffect(() => {
     registerDevMenu();
+    sendLaunchReport();
+    runSelfTestIfAsked();
     loadShellChoice()
       .then(setChoice)
       .catch(() => setChoice('antichat'));

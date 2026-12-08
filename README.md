@@ -1,6 +1,8 @@
 # AntiChat
 
-**A free, private ChatGPT-style AI that runs on your iPhone.**
+**A free, private ChatGPT-style AI that runs on your phone, iPhone and Android.**
+
+**Download:** [App Store](https://apps.apple.com/app/id6839470045) (iPhone) · [Android APK](https://github.com/fjenn/antichat/releases/latest/download/AntiChat.apk) (open it on your phone to install; updates install over it)
 
 AntiChat looks and feels like the chat apps you know, but the AI model runs on the phone itself. No account,
 no subscription, no ads, no tracking, and it keeps working in airplane mode. When you are online, it can also
@@ -12,7 +14,7 @@ search the web and use the apps you connect.
 
 - **Chat on the phone:** streaming answers with Markdown, code, tables and math; copy, select text, try again,
   edit, branch and compare answer versions.
-- **History:** a drawer with search, pin, archive, rename, share/export and Face ID lock for chats.
+- **History:** a drawer with search, pin, archive, rename, share/export and a Face ID / fingerprint lock for chats.
 - **Works offline:** chat, history, search and dictation need no connection; online tools come back by themselves.
 - **Model store:** one tap picks the right model for your phone; or choose Faster, Smarter or (18+, opt-in) Unrestricted models.
 - **Memory and personalization:** custom instructions and memories, kept on the phone.
@@ -62,11 +64,25 @@ For a real iPhone, set your own team: `ruby tools/antichat/add-ios-files.rb <you
 paid developer account; `ANTICHAT_NO_ENTITLEMENTS=1` builds without them. Connectors use the hosted AntiChat relay;
 set `ANTICHAT_RELAY_URL` at bundle time to point a build at your own.
 
+## Build for Android
+
+Requirements: JDK 17, the Android SDK and NDK (versions in `android/build.gradle`), Node and Yarn as above.
+
+```sh
+yarn install
+cp .env.example .env
+tools/antichat/build-android-release.sh          # release-style APK (Hermes), debug-signed
+adb install -r android/app/build/outputs/apk/prod/release/app-prod-release.apk
+```
+
+`ANTICHAT_RELEASE_DEV_ID=0` builds the store id `ai.antichat.app`, signed with the key named in
+`~/.android-keys/antichat-release.properties` (or `ANTICHAT_ANDROID_KEY_PROPERTIES`).
+
 Checks: `yarn lint`, `yarn typecheck`, `npx jest src/antichat`.
 
 AntiChat's own code lives in `src/antichat/`, `ios/AntiChat/` and `android/.../antichat/`; edits to PocketPal
-files are marked `ANTICHAT:` and listed in `docs/UPSTREAM-PATCHES.md` (rules in `docs/antichat/FORK.md`). The
-Android build exists but the iPhone app is the focus.
+files are marked `ANTICHAT:` and listed in `docs/UPSTREAM-PATCHES.md` (rules in `docs/antichat/FORK.md`). iPhone and
+Android are one codebase; only the native modules differ.
 
 ## Credits
 

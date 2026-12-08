@@ -2,6 +2,7 @@ declare const __E2E__: boolean;
 declare const __E2E_SKIP_ONBOARDING__: boolean;
 declare const __PLUS_STORE_GATE__: boolean;
 declare const __ANTICHAT_RELAY_URL__: string | undefined;
+declare const __ANTICHAT_DIAG_URL__: string | undefined;
 
 declare module '@env' {
   export const FIREBASE_FUNCTIONS_URL: string;

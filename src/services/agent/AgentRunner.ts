@@ -6,6 +6,8 @@ import type {
 import type {ChatMessage} from '../../utils/types';
 import type {AgentToolCall, AgentToolOutcome} from '../../utils/types';
 import {stopQuietly} from '../../utils/stopQuietly';
+// ANTICHAT: calls a small model printed as text instead of in the call channel.
+import {parseToolCallsFromText} from '../../antichat/engine/tools/textFallback';
 
 import type {
   AgentEvent,
@@ -421,9 +423,29 @@ export async function* runAgent(
       // upcoming outcomes by construction.
       const finishedResult = lastResult;
       // Forced final is text-only; ignore any tool_calls a confused model emits.
-      const rawToolCalls = isForcedFinal
-        ? []
-        : (finishedResult?.tool_calls ?? []);
+      let rawToolCalls: NonNullable<CompletionResult['tool_calls']> =
+        isForcedFinal ? [] : (finishedResult?.tool_calls ?? []);
+      // ANTICHAT: no parsed call, but the text holds one (e.g. Gemma's
+      // `call:get_weather{…}` with its special tokens stripped). Run it like
+      // a real call and take the markup off the visible text.
+      let stepContent = finishedResult?.content ?? '';
+      if (
+        !isForcedFinal &&
+        rawToolCalls.length === 0 &&
+        stepContent &&
+        Array.isArray(turnParams.tools) && turnParams.tools.length > 0
+      ) {
+        const parsed = parseToolCallsFromText(stepContent, allowedTalentNames);
+        if (parsed.calls.length > 0) {
+          rawToolCalls = parsed.calls.map(tc => ({
+            id: tc.id,
+            type: 'function',
+            function: {name: tc.name, arguments: tc.argumentsText},
+          })) as NonNullable<CompletionResult['tool_calls']>;
+          stepContent = parsed.text;
+          yield {type: 'token', delta: {content: stepContent}};
+        }
+      }
       const callsWithoutMetrics =
         rawToolCalls.length === 0
           ? undefined
@@ -527,7 +549,7 @@ export async function* runAgent(
       // structured `tool_calls` arg below carries the actual call.
       messages = buildNextTurnMessages(
         messages,
-        finishedResult.content ?? '',
+        stepContent,
         calls,
         outcomes,
         finishedResult.reasoning_content,

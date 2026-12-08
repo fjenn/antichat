@@ -36,6 +36,16 @@ export interface ContextMenuProps {
   onClose?: () => void;
 }
 
+const menuImage = (icon: IconName | undefined): string | undefined => {
+  const symbol = icon ? SF_SYMBOLS[icon] : undefined;
+  if (!icon || !symbol) {
+    return undefined;
+  }
+  return Platform.OS === 'ios'
+    ? symbol
+    : `antichat_menu_${icon.replace(/[A-Z]/g, c => `_${c.toLowerCase()}`)}`;
+};
+
 /**
  * A native menu anchored to its child: UIMenu on iOS, PopupMenu on Android.
  * The child keeps its own accessibility label and press handling.
@@ -61,9 +71,9 @@ export function ContextMenu({
       destructive: item.destructive,
       disabled: item.disabled,
     },
-    // System icons only inside native menus, and only on iOS.
-    image:
-      Platform.OS === 'ios' && item.icon ? SF_SYMBOLS[item.icon] : undefined,
+    // iOS: SF Symbols. Android: the same lucide glyphs as vector drawables
+    // (tools/antichat/gen-android-menu-icons.mjs makes one per SF_SYMBOLS key).
+    image: menuImage(item.icon),
     imageColor: item.destructive
       ? theme.colors.danger
       : theme.colors.textPrimary,
@@ -74,15 +84,9 @@ export function ContextMenu({
     subactions: item.children?.map(toAction),
     displayInline: item.children ? item.inline : undefined,
   });
-  // Android's popup has no sections: an inline group would become a
-  // submenu there, so its items are listed in place instead.
-  const flat =
-    Platform.OS === 'android'
-      ? items.flatMap(item =>
-          item.children && item.inline ? item.children : [item],
-        )
-      : items;
-  const actions: MenuAction[] = flat.map(toAction);
+  // Inline groups are sections on both platforms (Android: our patch of the
+  // menu library lists them in place between dividers).
+  const actions: MenuAction[] = items.map(toAction);
   return (
     <MenuView
       testID={testID}

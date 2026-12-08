@@ -37,6 +37,7 @@ import {getSearchService} from '../search/service';
 import {RELATIVE_DATE, upcomingDatesLine} from './builtin/datetime';
 import {SEARCH_TOOLS_NAME, toolCatalog, type ToolCatalog} from './catalog';
 import {
+  activateTools,
   activatedTools,
   activeChips,
   consumeOneShotChips,
@@ -44,8 +45,9 @@ import {
 } from './chips';
 import {hasForgetCue, hasMemoryCue} from '../memory/extraction';
 import {OFFLINE_CHAT_NOTE, allowedOffline} from '../offline';
-import {isLocationAllowed} from './builtin/location';
 import {OFFLINE_NOTE, isOnline} from './connectivity';
+import {locationSwitch} from './locationSwitch';
+import {webSearchSwitch, webToolAllowed} from './webSwitch';
 
 const LOCATION_TOOL = 'get_location';
 import {executeGuarded} from './execute';
@@ -90,6 +92,12 @@ export interface Selection {
   overCap: string[];
   /** Upstream tools replaced by an AntiChat tool. */
   superseded: string[];
+  /**
+   * The chosen tools, most important first, `search_tools` and the tools the
+   * message asked for excluded: who gives way first (from the end) when
+   * other providers' tools need seats.
+   */
+  yieldOrder: string[];
 }
 
 const schemaTokens = (tool: ToolDefinition): number =>
@@ -104,6 +112,7 @@ export function selectTools(input: SelectionInput): Selection {
     offline: [],
     overCap: [],
     superseded: [],
+    yieldOrder: [],
   };
   const base = input.baseTools ?? [];
   if (caps.maxTools <= 0) {
@@ -255,6 +264,7 @@ export function selectTools(input: SelectionInput): Selection {
     offline,
     overCap,
     superseded,
+    yieldOrder: wanted.filter(name => chosen.has(name) && !front.has(name)),
   };
 }
 
@@ -466,18 +476,36 @@ export function createToolSelectionProvider(
     const online = (options.online ?? isOnline)() && !session.offline;
     const caps = toolCapsFor(runtime.modelName, runtime.family, runtime.nCtx);
     // A chip switched on before the chat had an id sits in the shared slot.
+    // The chat being started got its id with its first message: it keeps
+    // its Location switch.
+    if (previousUserTexts(context.messages).length === 0) {
+      locationSwitch.claimNewChat(session.id);
+    }
     const chips = [
       ...new Set([...activeChips(session.id), ...activeChips(undefined)]),
     ];
+    // Tools that stay on for the chat once asked for (connected apps): a
+    // follow-up like "I connected it, try again" names no app.
+    const sticky = matchingTools(
+      context.userText,
+      catalog.all().filter(tool => tool.sticky),
+    ).map(tool => tool.name);
+    if (sticky.length > 0) {
+      activateTools(session.id, sticky);
+    }
     const selection = selectTools({
       catalog: catalog
         .all()
         .filter(
           tool =>
-            (isLocationAllowed() || tool.name !== LOCATION_TOOL) &&
+            (tool.name !== LOCATION_TOOL ||
+              locationSwitch.offered(session.id)) &&
+            webToolAllowed(tool.name) &&
             (!session.offline || allowedOffline(tool.name, () => tool.kind)),
         ),
-      baseTools: [...context.tools],
+      baseTools: context.tools.filter(tool =>
+        webToolAllowed(tool.function.name),
+      ),
       chips,
       activated: activatedTools(session.id),
       online,
@@ -505,7 +533,13 @@ export function createToolSelectionProvider(
             .filter((tool): tool is AntichatTool => !!tool),
         ).length > 0,
     });
-    if (
+    if (!webSearchSwitch.allowed) {
+      // Settings > Advanced: web search is off app-wide. The web tools are
+      // out of the catalogue above; nothing is searched by force either.
+      if (verdict.decision === 'force') {
+        verdict = {...verdict, decision: 'auto'};
+      }
+    } else if (
       verdict.decision !== 'none' &&
       verdict.reason !== 'chip' &&
       verdict.reason !== 'explicit' &&
@@ -696,9 +730,18 @@ export function createToolSelectionProvider(
         tool =>
           !known.has(tool.function.name) && !catalog.get(tool.function.name),
       );
-      const kept = selection.tools.slice(
-        0,
-        Math.max(2, caps.maxTools - extras.length),
+      // The least important catalogue tools give way (`yieldOrder` from the
+      // end, the pinned web pair last); `search_tools` and what the message
+      // asked for keep their seats, so the model can still reach the rest.
+      const room = Math.max(2, caps.maxTools - extras.length);
+      const dropped = new Set(
+        selection.yieldOrder
+          .slice()
+          .reverse()
+          .slice(0, Math.max(0, selection.tools.length - room)),
+      );
+      const kept = selection.tools.filter(
+        tool => !dropped.has(tool.function.name),
       );
       return {
         ...draft,

@@ -11,6 +11,16 @@ import {modelCoordinator} from './shared';
 import {ms} from './strings';
 
 export {unrestrictedPair};
+
+function queuedAtFirstRun(modelId: string): boolean {
+  try {
+    const {setupQueue} =
+      require('../onboarding/setupQueue') as typeof import('../onboarding/setupQueue');
+    return setupQueue.unrestrictedId === modelId;
+  } catch {
+    return false;
+  }
+}
 export const UNRESTRICTED_ITEM = 'mode:unrestricted';
 
 export interface UnrestrictedMode {
@@ -41,8 +51,11 @@ export function useUnrestrictedMode(): UnrestrictedMode {
   const consented = prefs.unrestrictedConsentAt !== null;
 
   let item: MenuItem | undefined;
+  // Chosen at first run and queued behind the other downloads.
+  const queued =
+    !!target && target.state.status !== 'failed' && queuedAtFirstRun(target.id);
   if (pair && target) {
-    const arriving = isArriving(target);
+    const arriving = isArriving(target) || (queued && !isInstalled(target));
     const progress =
       target.state.status === 'downloading'
         ? formatPercent(target.state.progress.fraction)
@@ -90,7 +103,13 @@ export function useUnrestrictedMode(): UnrestrictedMode {
       backToStandard(target);
     } else if (isInstalled(target)) {
       coordinator.choose(target.id);
-    } else if (!isArriving(target)) {
+    } else if (
+      target.state.status === 'failed' &&
+      queuedAtFirstRun(target.id)
+    ) {
+      // The first-run download stopped: try again (consent was given).
+      port.retry(target.id).catch(() => undefined);
+    } else if (!isArriving(target) && !queued) {
       offer.current?.present().catch(() => {});
     }
     return true;

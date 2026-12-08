@@ -190,10 +190,20 @@ export function AntiChatApp() {
         <KeyboardProvider statusBarTranslucent navigationBarTranslucent>
           {/* M6: the welcome screen of a new install sits over the app. */}
           <FirstRunGate
-            onOpenStore={() => {
-              if (navigationRef.isReady()) {
-                (navigationRef as any).navigate('Main', {screen: 'Models'});
+            onOpenStore={onClosed => {
+              if (!navigationRef.isReady()) {
+                onClosed();
+                return;
               }
+              (navigationRef as any).navigate('Main', {screen: 'Models'});
+              // Back on the chat (store closed): first run takes over again
+              // unless a model was picked there.
+              const off = navigationRef.addListener('state', () => {
+                if (navigationRef.getCurrentRoute()?.name === 'Chat') {
+                  off();
+                  onClosed();
+                }
+              });
             }}>
             <NavigationContainer
               ref={navigationRef}

@@ -131,6 +131,78 @@ class AntiChatNativeModule(reactContext: ReactApplicationContext) :
     }
   }
 
+  // ---- diagnostics (test builds) ------------------------------------------
+
+  /** The launching intent's action (a device lab starts self-tests with one). */
+  @ReactMethod
+  fun launchAction(promise: Promise) {
+    promise.resolve(com.pocketpal.MainActivity.launchAction)
+  }
+
+  /**
+   * Why the last runs ended (Android 11+: reason, memory, native tombstone or
+   * ANR trace), this app's own log lines still in the log buffer (they include
+   * the run that died), and the phone. JS side: `src/antichat/app/diagnostics.ts`.
+   */
+  @ReactMethod
+  fun diagnostics(promise: Promise) {
+    thread(name = "antichat-diagnostics") {
+      try {
+        val context = reactApplicationContext
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val exits = Arguments.createArray()
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+          for (exit in manager.getHistoricalProcessExitReasons(context.packageName, 0, 5)) {
+            exits.pushMap(Arguments.createMap().apply {
+              putDouble("timestamp", exit.timestamp.toDouble())
+              putInt("reason", exit.reason)
+              putInt("status", exit.status)
+              putInt("importance", exit.importance)
+              putDouble("pssKb", exit.pss.toDouble())
+              putDouble("rssKb", exit.rss.toDouble())
+              putString("description", exit.description ?: "")
+              val trace = try {
+                exit.traceInputStream?.use { it.readBytes().take(400_000).toByteArray() }
+              } catch (e: Exception) {
+                null
+              }
+              putString("traceBase64", trace?.let { android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP) } ?: "")
+            })
+          }
+        }
+        val log = try {
+          val process = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "threadtime", "-t", "4000"))
+          process.inputStream.bufferedReader().readText().takeLast(500_000)
+        } catch (e: Exception) {
+          "logcat failed: ${e.message}"
+        }
+        val features = try {
+          File("/proc/cpuinfo").readLines().firstOrNull { it.startsWith("Features") } ?: ""
+        } catch (e: Exception) {
+          ""
+        }
+        val memory = ActivityManager.MemoryInfo().also { manager.getMemoryInfo(it) }
+        promise.resolve(Arguments.createMap().apply {
+          putArray("exits", exits)
+          putString("log", log)
+          putMap("device", Arguments.createMap().apply {
+            putString("manufacturer", android.os.Build.MANUFACTURER)
+            putString("model", android.os.Build.MODEL)
+            putString("hardware", android.os.Build.HARDWARE)
+            putString("soc", if (android.os.Build.VERSION.SDK_INT >= 31) android.os.Build.SOC_MODEL else "")
+            putInt("sdk", android.os.Build.VERSION.SDK_INT)
+            putString("release", android.os.Build.VERSION.RELEASE)
+            putString("cpuFeatures", features)
+            putDouble("totalBytes", memory.totalMem.toDouble())
+            putDouble("availableBytes", memory.availMem.toDouble())
+          })
+        })
+      } catch (e: Exception) {
+        promise.reject("DIAGNOSTICS_FAILED", e.message, e)
+      }
+    }
+  }
+
   companion object {
     const val NAME = "AntiChatNative"
   }

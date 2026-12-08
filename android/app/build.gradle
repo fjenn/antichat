@@ -6,7 +6,7 @@ apply plugin: "com.facebook.react"
 // Add the Google Services plugin dependency
 // This is used exclusively for sending benchmarks (with user consent) to Hugging Face Spaces via Firebase.
 // Firebase is used for App Check functionality, allowing unauthenticated users to submit their benchmark data securely.
-apply plugin: "com.google.gms.google-services"
+// ANTICHAT: no Firebase (google-services plugin off; the init provider is removed in the manifest).
 
 apply from: "../../node_modules/react-native-config/android/dotenv.gradle"
 
@@ -93,11 +93,11 @@ android {
 
     namespace "com.pocketpal"
     defaultConfig {
-        applicationId "com.pocketpalai"
+        applicationId "ai.antichat.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 161
-        versionName "1.24.0"
+        versionCode 11
+        versionName "1.0.1"
         ndk {
             abiFilters "arm64-v8a", "x86_64"
         }
@@ -119,22 +119,24 @@ android {
             keyPassword 'android'
         }
         release {
-            // Read signing credentials from .env file or environment variables
-            def releaseStorePassword = project.env.get("APP_RELEASE_STORE_PASSWORD") ?: System.getenv("APP_RELEASE_STORE_PASSWORD")
-            def releaseKeyPassword = project.env.get("APP_RELEASE_KEY_PASSWORD") ?: System.getenv("APP_RELEASE_KEY_PASSWORD")
-
-            if (releaseStorePassword && releaseKeyPassword) {
-                storeFile file("pocketpal-release-key.keystore")
-                storePassword releaseStorePassword
-                keyAlias "pocketpal_key_alias"
-                keyPassword releaseKeyPassword
+            // ANTICHAT: release key lives outside the repo (never regenerate it:
+            // Android refuses updates signed with another key). Without it the
+            // release variant falls back to the debug keystore below.
+            def keyProps = new Properties()
+            def keyFile = new File(System.getenv("ANTICHAT_ANDROID_KEY_PROPERTIES") ?: "${System.getProperty('user.home')}/.android-keys/antichat-release.properties")
+            if (keyFile.exists()) {
+                keyFile.withInputStream { keyProps.load(it) }
+                storeFile file(keyProps.getProperty("ANDROID_KEYSTORE_FILE"))
+                storePassword keyProps.getProperty("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias keyProps.getProperty("ANDROID_KEY_ALIAS")
+                keyPassword keyProps.getProperty("ANDROID_KEY_PASSWORD")
             }
         }
     }
     buildTypes {
         debug {
             // ANTICHAT: side-by-side debug install ("AntiChat Dev", name in src/debug/res).
-            applicationIdSuffix ".antichatdev"
+            applicationIdSuffix ".dev"
             signingConfig signingConfigs.debug
             // RN dev menu + Metro-served JS. Mirrors BuildConfig.DEBUG but
             // is independent of `debuggable`, so `releaseE2e` (which sets
@@ -159,13 +161,13 @@ android {
             // variant under the debug app's id, so it replaces "AntiChat Dev"
             // and keeps its data (same debug keystore).
             if (System.getenv("ANTICHAT_RELEASE_DEV_ID") == "1") {
-                applicationIdSuffix ".antichatdev"
+                applicationIdSuffix ".dev"
             }
         }
         releaseE2e {
             // E2E buildType: inherits 95% of release (Hermes, minify toggle,
             // proguard rules), then overrides:
-            //   1. debuggable=true so `adb shell run-as com.pocketpalai.e2e`
+            //   1. debuggable=true so `adb shell run-as ai.antichat.app.e2e`
             //      works for the benchmark-matrix preseed workflow.
             //   2. Debug signing — E2E builds are never shipped to stores.
             //   3. matchingFallbacks so dependencies resolve to their release
@@ -175,6 +177,20 @@ android {
             signingConfig signingConfigs.debug
             matchingFallbacks = ['release']
         }
+    }
+
+    // ANTICHAT: no llama.rn GPU/NPU build (OpenCL + Hexagon). llama.rn picks it on
+    // Snapdragon phones even when every layer runs on the CPU, and it closed the app
+    // at the first answer on a real phone; without it llama.rn loads the plain
+    // dotprod/i8mm CPU build, the one the emulators run.
+    packaging {
+        jniLibs {
+            excludes += ["**/librnllama*_hexagon_opencl.so"]
+        }
+    }
+    androidResources {
+        // The default pattern plus the Hexagon kernels.
+        ignoreAssetsPattern "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:!ggml-hexagon"
     }
 
     testOptions {
@@ -188,12 +204,12 @@ android {
     productFlavors {
         prod {
             dimension "distribution"
-            // applicationId stays as defaultConfig: com.pocketpalai
+            // applicationId stays as defaultConfig: ai.antichat.app
         }
         e2e {
             dimension "distribution"
             applicationIdSuffix ".e2e"
-            // Effective applicationId: com.pocketpalai.e2e
+            // Effective applicationId: ai.antichat.app.e2e
             // Separate sandbox; installs side-by-side with prod.
         }
     }

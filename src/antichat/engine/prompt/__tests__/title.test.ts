@@ -9,6 +9,7 @@ import {
   guessLatinLanguage,
   isTooShortToName,
   sanitizeTitle,
+  titleFitsConversation,
   titleMatchesLanguage,
   titleMatchesScript,
 } from '../title';
@@ -235,5 +236,41 @@ describe('generateTitle', () => {
       content: 'Here is a plan.',
     });
     expect(messages[3].content).toBe(TITLE_INLINE_INSTRUCTION);
+  });
+});
+
+describe('titleFitsConversation', () => {
+  it('rejects a title about other chats or the model itself', () => {
+    const user = 'What should you call me? Reply in one sentence.';
+    const reply = 'You can call me Armadillo, Cheers.';
+    expect(
+      titleFitsConversation('Prime number check and string', user, reply),
+    ).toBe(false);
+    expect(
+      titleFitsConversation(
+        'I am a computer',
+        'Which model are you? Answer in five words.',
+        'Private AI Assistant.',
+      ),
+    ).toBe(false);
+  });
+
+  it('keeps titles built from the conversation', () => {
+    expect(
+      titleFitsConversation(
+        'String Reversal Function',
+        'Write a short Python function that reverses a string',
+      ),
+    ).toBe(true);
+    expect(
+      titleFitsConversation(
+        'Tokyo facts',
+        'What is the capital of Japan?',
+        'Tokyo is the capital of Japan.',
+      ),
+    ).toBe(true);
+    expect(titleFitsConversation('日本の首都', 'What is the capital?')).toBe(
+      true,
+    );
   });
 });

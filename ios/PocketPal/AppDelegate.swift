@@ -1,7 +1,5 @@
 import UIKit
 import Metal
-import RNFBAppCheck
-import FirebaseCore
 import React
 import React_RCTAppDelegate
 import ReactAppDependencyProvider
@@ -19,8 +17,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
   ) -> Bool {
     configureGgmlMetal()
 
-    // ANTICHAT: no Firebase at launch. Upstream configured Firebase and App Check
-    // here for benchmark uploads; AntiChat has no server and never uploads.
+    // ANTICHAT: no Firebase at all (not linked on iOS: react-native.config.js).
+    // Upstream configured Firebase and App Check here for benchmark uploads;
+    // AntiChat has no server and never uploads.
     // (Upstream: RNFBAppCheckModule.sharedInstance(); FirebaseApp.configure())
 
     let delegate = ReactNativeDelegate()

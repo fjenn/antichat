@@ -9,7 +9,10 @@
  *  - `expertOverrides()`: the model adapter applies context, threads and GPU
  *    at load (a change reloads the model in use); the request seam applies
  *    the temperature to every chat request.
- *  - `useLocation`: off, the location tool is never offered.
+ *  - `useLocation`: off, the location tool is never offered (Settings >
+ *    Privacy and Settings > Advanced show the same switch).
+ *  - `webSearch`: off, the web tools are never offered and the + sheet
+ *    hides Search (Settings > Advanced).
  *
  * The memory switch is not here: the memory engine's own settings are the
  * one source of truth (Settings > Personalization > Memory).
@@ -51,6 +54,8 @@ interface Stored {
   voiceId: string | null;
   /** "Use my location": the location tool may be offered. */
   useLocation: boolean;
+  /** "Web search": the web tools may be offered. */
+  webSearch: boolean;
 }
 
 const DEFAULTS: Stored = {
@@ -60,6 +65,7 @@ const DEFAULTS: Stored = {
   showSpeed: false,
   voiceId: null,
   useLocation: true,
+  webSearch: true,
 };
 
 export interface SettingsEnvironment {
@@ -69,6 +75,8 @@ export interface SettingsEnvironment {
   applyVoice?: (voiceId: string) => void;
   /** Applies "Use my location" to the tool engine. */
   applyLocation?: (allowed: boolean) => void;
+  /** Applies "Web search" to the tool engine and the + sheet. */
+  applyWebSearch?: (allowed: boolean) => void;
   /** Reloads the model in use so new load-time expert values take effect. */
   reloadModel?: () => void;
 }
@@ -78,6 +86,21 @@ function applyLocationToTools(allowed: boolean): void {
     (
       require('../../engine/tools/builtin/location') as typeof import('../../engine/tools/builtin/location')
     ).setLocationAllowed(allowed);
+    (
+      require('../../engine/tools/locationSwitch') as typeof import('../../engine/tools/locationSwitch')
+    )
+      .loadLocationSwitch()
+      .catch(() => {});
+  } catch {
+    // No tool engine (tests).
+  }
+}
+
+function applyWebSearchToTools(allowed: boolean): void {
+  try {
+    (
+      require('../../engine/tools/webSwitch') as typeof import('../../engine/tools/webSwitch')
+    ).webSearchSwitch.setAllowed(allowed);
   } catch {
     // No tool engine (tests).
   }
@@ -137,11 +160,13 @@ export class SettingsStore implements Stored {
   /** The voice for read aloud and voice chat; null = the engine's default. */
   voiceId: string | null = DEFAULTS.voiceId;
   useLocation = DEFAULTS.useLocation;
+  webSearch = DEFAULTS.webSearch;
   loaded = false;
 
   private env: SettingsEnvironment = {
     deviceLanguage: deviceLanguageTag,
     applyLocation: applyLocationToTools,
+    applyWebSearch: applyWebSearchToTools,
     reloadModel: reloadActiveModel,
   };
   private reloadTimer: ReturnType<typeof setTimeout> | null = null;
@@ -194,6 +219,12 @@ export class SettingsStore implements Stored {
   setUseLocation(value: boolean): void {
     this.useLocation = value;
     this.env.applyLocation?.(value);
+    this.save();
+  }
+
+  setWebSearch(value: boolean): void {
+    this.webSearch = value;
+    this.env.applyWebSearch?.(value);
     this.save();
   }
 
@@ -272,6 +303,7 @@ export class SettingsStore implements Stored {
   private apply(): void {
     this.applyLanguage();
     this.env.applyLocation?.(this.useLocation);
+    this.env.applyWebSearch?.(this.webSearch);
     if (this.voiceId !== null) {
       this.env.applyVoice?.(this.voiceId);
     }
@@ -293,6 +325,7 @@ export class SettingsStore implements Stored {
       showSpeed: this.showSpeed,
       voiceId: this.voiceId,
       useLocation: this.useLocation,
+      webSearch: this.webSearch,
     };
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(stored)).catch(() => {});
   }

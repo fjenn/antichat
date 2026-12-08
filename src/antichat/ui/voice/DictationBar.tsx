@@ -40,7 +40,8 @@ export function DictationBar({
   if (state.status === 'idle') {
     return null;
   }
-  const setup = (voice as {setup?: {phase: string; fraction: number}}).setup;
+  const setup = (voice as {setup?: {phase: string; fraction: number | null}})
+    .setup;
   const failed = state.status === 'failed';
   const partial = listening ? state.partial : '';
   const stable = listening ? partial.slice(0, state.stableLength) : '';
@@ -57,8 +58,13 @@ export function DictationBar({
     : state.status === 'starting'
       ? setup?.phase === 'downloading'
         ? // First use: the speech model is fetched once (adapters/voice.ts).
-          `Getting the speech model… ${Math.round(setup.fraction * 100)}%`
-        : s.dictation.starting
+          `Getting the speech model… ${Math.round((setup.fraction ?? 0) * 100)}%`
+        : setup?.phase === 'preparing'
+          ? // Asked for at first run and still arriving.
+            setup.fraction
+            ? `${s.dictation.preparing} ${Math.round(setup.fraction * 100)}%`
+            : s.dictation.preparing
+          : s.dictation.starting
       : state.status === 'transcribing'
         ? s.dictation.transcribing
         : s.dictation.listening;

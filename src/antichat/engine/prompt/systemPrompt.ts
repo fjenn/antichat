@@ -28,9 +28,13 @@ export const BASE_IDENTITY = `You are ${APP_NAME}, a private AI assistant that r
 export const BASE_STYLE =
   'Answer directly and clearly, in the language the user writes in. Keep replies short enough to read on a phone unless the task needs length. Write in natural, compact paragraphs; use Markdown when it helps, with at most one list per reply unless the user asks for structure, and write tables as plain Markdown tables, never inside a code block. Be warm but honest, without flattery, and do not end with offers of further help. If you are not sure about a fact, say so instead of guessing.';
 
-/** Mac `ToolSelection.clause`, verbatim. Added only when tools are offered. */
+/**
+ * Mac `ToolSelection.clause` plus a last sentence: small models otherwise
+ * open with "I don't have a specific tool for that" before answering.
+ * Added only when tools are offered.
+ */
 export const TOOL_USE_CLAUSE =
-  'Call a tool only when the request needs what that tool does, or when the user asks you to use it; then call it instead of writing out what it would do. For a tool that runs code, run the code with it rather than only showing the code. Otherwise answer directly without calling any tool.';
+  'Call a tool only when the request needs what that tool does, or when the user asks you to use it; then call it instead of writing out what it would do. For a tool that runs code, run the code with it rather than only showing the code. Otherwise answer directly without calling any tool, and never mention tools or which ones you have or lack.';
 
 const WEEKDAYS = [
   'Sunday',

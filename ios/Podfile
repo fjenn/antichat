@@ -19,6 +19,8 @@ ios_version = min_ios_version_supported
 Pod::UI.puts "📱 Minimum iOS version supported: #{ios_version}".green
 
 platform :ios, ios_version
+# ANTICHAT: the App Store build configuration (ai.antichat.app) builds pods like Release.
+project 'PocketPal', 'Debug' => :debug, 'Release' => :release, 'Profiling' => :release, 'AppStore' => :release
 prepare_react_native_project!
 
 # Compile only the Microphone permission handler (on-device voice input).

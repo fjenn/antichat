@@ -70,9 +70,12 @@ describe('first run', () => {
     jest.useRealTimers();
   });
 
-  it('opens the model store from "Other options" without downloading', async () => {
+  it('opens the model store from "Other options"; back without a model returns to the pick', async () => {
     const {ports, coordinator} = await mount({model: {fresh: true}});
-    const onOpenStore = jest.fn();
+    let closeStore: () => void = () => {};
+    const onOpenStore = jest.fn((onClosed: () => void) => {
+      closeStore = onClosed;
+    });
     render(
       <FirstRunGate onOpenStore={onOpenStore}>
         <SetupCard />
@@ -85,8 +88,20 @@ describe('first run', () => {
     await advance(300);
     expect(onOpenStore).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('pick')).toBeNull();
-    expect(coordinator.prefs.started).toBe(true);
+    expect(coordinator.prefs.started).toBe(false);
     expect(ports.model.stateOf('fake-small').status).toBe('not_installed');
+    // Back from the store with nothing picked: still first run.
+    act(() => closeStore());
+    await advance(50);
+    expect(screen.getByTestId('pick')).toBeTruthy();
+    // A model picked in the store ends first run.
+    fireEvent.press(screen.getByTestId('pick-other'));
+    await advance(50);
+    act(() => coordinator.choose('fake-small'));
+    act(() => closeStore());
+    await advance(300);
+    expect(coordinator.prefs.started).toBe(true);
+    expect(screen.queryByTestId('pick')).toBeNull();
   });
 
   it('goes from the welcome screen to a ready assistant with one tap', async () => {
@@ -111,21 +126,29 @@ describe('first run', () => {
     );
     expect(ports.model.stateOf('fake-small').status).toBe('not_installed');
     fireEvent.press(screen.getByTestId('pick-download'));
+    await advance(50);
+    // The setup screen: the assistant, and the extras this phone offers.
+    expect(screen.getByTestId('extras')).toBeTruthy();
+    expect(screen.getByTestId('extras-assistant')).toBeTruthy();
+    expect(ports.model.stateOf('fake-small').status).toBe('not_installed');
+    fireEvent.press(screen.getByTestId('extras-download'));
     await advance(300);
     expect(screen.queryByTestId('welcome')).toBeNull();
     expect(screen.queryByTestId('pick')).toBeNull();
-    expect(screen.getByText('Downloading your assistant')).toBeTruthy();
-    expect(screen.getByTestId('setup-line').props.children).toMatch(
+    // One waiting screen; no way into the chat before the model is in.
+    expect(screen.getByTestId('setup-wait')).toBeTruthy();
+    expect(screen.getByTestId('wait-assistant-line').props.children).toMatch(
       /of 2\.3 GB · about \d+ sec left|of 2\.3 GB · almost done/,
     );
-    expect(screen.getByTestId('composer').props.children).toBe(
-      'Ready when the download finishes',
-    );
+    expect(screen.queryByTestId('wait-start')).toBeNull();
     expect(screen.queryByText(/AntiChat Large|fake-/)).toBeNull();
 
     await advance(8000);
     expect(coordinator.chatReady).toBe(true);
-    expect(screen.getByText('Your assistant is ready')).toBeTruthy();
+    expect(screen.getByTestId('wait-assistant-done')).toBeTruthy();
+    fireEvent.press(screen.getByTestId('wait-start'));
+    await advance(300);
+    expect(screen.queryByTestId('setup-wait')).toBeNull();
     expect(screen.getByTestId('composer').props.children).toBe('ready');
 
     // The moment passes and the card goes away.

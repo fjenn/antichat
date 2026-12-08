@@ -31,6 +31,7 @@ class MainActivity : ReactActivity() {
       // See: https://github.com/software-mansion/react-native-screens/issues/17
       // and https://github.com/software-mansion/react-native-screens?tab=readme-ov-file#android
       super.onCreate(null)
+      launchAction = intent?.action  // ANTICHAT: read by AntiChatNativeModule.launchAction
 
       fixExternalDisplayDensity()
 
@@ -79,5 +80,10 @@ class MainActivity : ReactActivity() {
       } catch (_: Exception) {
           // DisplayMetricsHolder not yet initialized — normal on phone display
       }
+  }
+
+  companion object {
+    /** ANTICHAT: action of the intent that started the app (device-lab self-test). */
+    @JvmStatic var launchAction: String? = null
   }
 }

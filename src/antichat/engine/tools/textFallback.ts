@@ -211,10 +211,14 @@ export function parseToolCallsFromText(
   let text = input ?? '';
   const isKnown = (name: string) => known.length === 0 || known.includes(name);
 
-  const take = (pattern: RegExp, read: (match: RegExpExecArray) => void) => {
+  /** `read` returning false keeps the text (not a call after all). */
+  const take = (
+    pattern: RegExp,
+    read: (match: RegExpExecArray) => boolean | void,
+  ) => {
     text = text.replace(pattern, (...parts) => {
-      read(parts.slice(0, -2) as unknown as RegExpExecArray);
-      return ' ';
+      const kept = read(parts.slice(0, -2) as unknown as RegExpExecArray);
+      return kept === false ? parts[0] : ' ';
     });
   };
 
@@ -225,6 +229,16 @@ export function parseToolCallsFromText(
       calls.push(call(match[1], match[2] ? parseGemmaArgs(match[2]) : {}));
     },
   );
+
+  // Gemma 4 with its special tokens stripped from the output: a bare
+  // `call:x{…}` line. Only for offered tools, so prose never triggers it.
+  take(/(^|\n)[ \t]*call:([\w.-]+)\s*(\{[^\n]*\})?[ \t]*(?=\n|$)/g, match => {
+    const name = match[2];
+    if (!known.includes(name)) {
+      return false;
+    }
+    calls.push(call(name, match[3] ? parseGemmaArgs(match[3]) : {}));
+  });
 
   // LFM: a Python list of calls.
   take(/<\|tool_call_start\|>([\s\S]*?)(?:<\|tool_call_end\|>|$)/g, match => {

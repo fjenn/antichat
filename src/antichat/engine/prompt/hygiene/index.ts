@@ -7,6 +7,7 @@
  * that goes back into the context.
  */
 import {normalizeModelText} from './normalizeModelText';
+import {normalizeMathDelimiters} from './mathDelimiters';
 import {repairUnfinishedMarkdown, type OpenConstructs} from './markdownRepair';
 import {stripSpecialTokens} from './specialTokens';
 import {
@@ -19,6 +20,7 @@ import {
 export * from './thinking';
 export {stripSpecialTokens} from './specialTokens';
 export {normalizeModelText} from './normalizeModelText';
+export {normalizeMathDelimiters} from './mathDelimiters';
 export {
   truncateAtRepeatedClause,
   isRepetitionFromTheStart,
@@ -212,7 +214,9 @@ export function cleanModelOutput(
     reasoning = stripSpecialTokens(reasoning).trim();
   }
   if (options.normalize ?? true) {
-    content = mapOutsideCode(content, normalizeModelText);
+    content = mapOutsideCode(content, segment =>
+      normalizeModelText(normalizeMathDelimiters(segment)),
+    );
   }
   content = content.replace(/^\s*\n/, '');
   if (!streaming) {

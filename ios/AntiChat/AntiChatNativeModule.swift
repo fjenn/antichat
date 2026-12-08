@@ -1,6 +1,7 @@
 import Foundation
 import React
 import UIKit
+import CoreLocation
 import os
 
 /// JS face of the AntiChat model engine on iOS: resumable downloads
@@ -111,5 +112,24 @@ class AntiChatNativeModule: RCTEventEmitter {
       "totalBytes": NSNumber(value: ProcessInfo.processInfo.physicalMemory),
       "lowMemory": false
     ] as [String: Any])
+  }
+
+  /// The location permission without asking: unknown (never asked), granted
+  /// or denied (denied, restricted, or location services off).
+  @objc func locationAuthorization(_ resolve: @escaping RCTPromiseResolveBlock,
+                                   rejecter _: @escaping RCTPromiseRejectBlock) {
+    DispatchQueue.main.async {
+      let status: CLAuthorizationStatus
+      if #available(iOS 14.0, *) {
+        status = CLLocationManager().authorizationStatus
+      } else {
+        status = CLLocationManager.authorizationStatus()
+      }
+      switch status {
+      case .notDetermined: resolve("unknown")
+      case .authorizedAlways, .authorizedWhenInUse: resolve("granted")
+      default: resolve("denied")
+      }
+    }
   }
 }

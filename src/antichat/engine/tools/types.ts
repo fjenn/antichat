@@ -87,6 +87,12 @@ export interface AntichatTool {
   /** Extra words for the tool index. */
   keywords?: string[];
   /**
+   * Once a message asks for it by keyword, the tool stays switched on for
+   * the chat, so a follow-up without the keyword ("I connected it, try
+   * again") still has it.
+   */
+  sticky?: boolean;
+  /**
    * Words that mean "this tool" when the user says them ("weather",
    * "timer"). A message that names another tool is not searched first.
    */

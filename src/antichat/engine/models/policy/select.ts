@@ -223,13 +223,30 @@ function upgradeFor(
   return choice ? {choice, auto: upgrade.mode === 'auto'} : null;
 }
 
+/**
+ * The app takes no images yet (src/antichat/app/scope.ts: attachments off), so
+ * no vision projector is downloaded or loaded: on Gemma 4 that is ~1 GB of
+ * download and of memory. Tests switch it on to keep the vision rules covered.
+ */
+let visionInApp = false;
+
+/** Tests only. */
+export function setVisionInApp(on: boolean): void {
+  visionInApp = on;
+}
+
+/** Whether this class's models should load with their vision projector. */
+export function wantsVision(cls: {features: {vision: boolean}}): boolean {
+  return visionInApp && cls.features.vision;
+}
+
 export function selectModel(
   profile: DeviceProfile,
   catalog: Catalog,
   history: SelectionHistory = {},
 ): Selection {
   const cls = getClass(catalog, profile.deviceClass);
-  const wantVision = cls.features.vision;
+  const wantVision = wantsVision(cls);
   const {choice, skipped, lastUsable} = walkLadder(
     catalog.ladder,
     cls.defaultModel,
@@ -310,6 +327,6 @@ export function selectUnrestricted(
     profile,
     catalog,
     history,
-    cls.features.vision,
+    wantsVision(cls),
   ).choice;
 }
