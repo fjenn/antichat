@@ -467,11 +467,20 @@ export function mentionedApps(
   store: ConnectorsStore,
 ): Array<{slug: string; name: string}> {
   const words = ` ${normalizeText(text)} `;
+  const says = (word: string) => words.includes(` ${word} `);
   const found = new Map<string, string>();
   for (const app of KNOWN_APPS) {
-    if (
-      [...app.names, ...app.kinds].some(word => words.includes(` ${word} `))
-    ) {
+    if (app.names.some(says)) {
+      found.set(app.slug, app.title);
+    }
+  }
+  // A kind ("email") means the connected app of that kind (Outlook), else
+  // the first known one (Gmail).
+  const kinds = new Set(KNOWN_APPS.flatMap(app => app.kinds.filter(says)));
+  for (const kind of kinds) {
+    const apps = KNOWN_APPS.filter(app => app.kinds.includes(kind));
+    const connected = apps.filter(app => store.isConnected(app.slug));
+    for (const app of connected.length > 0 ? connected : apps.slice(0, 1)) {
       found.set(app.slug, app.title);
     }
   }

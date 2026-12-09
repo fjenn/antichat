@@ -5,6 +5,8 @@
  * and a stand-in for the memory provider's three tools (the extras that
  * pushed `search_tools` out of every request).
  */
+import {runInAction} from 'mobx';
+
 import {
   clearRequestProviders,
   prepareRequest,
@@ -44,12 +46,12 @@ const runtime = {
   now: new Date(2026, 10, 26, 3, 40),
 };
 
-async function setup(connected: boolean) {
+async function setup(connected: boolean, toolkit = 'gmail') {
   const {store, storage} = makeStore([]);
   if (connected) {
     await storage.setItem(
       'antichat.connectors.connections.v1',
-      JSON.stringify([{id: 'ca_1', toolkit: 'gmail', status: 'active'}]),
+      JSON.stringify([{id: 'ca_1', toolkit, status: 'active'}]),
     );
   }
   await store.load();
@@ -73,7 +75,7 @@ async function setup(connected: boolean) {
     history.push(text);
     const prepared = await prepareRequest({
       messages: history.map(content => ({role: 'user' as const, content})),
-      session: {id: connected ? 'mail-chat' : 'mail-chat-2'},
+      session: {id: `${toolkit}-${connected}`},
       runtime,
     });
     const last = prepared.messages[prepared.messages.length - 1];
@@ -125,6 +127,37 @@ describe('connector tools reach the request', () => {
     expect(first.user).toContain('Gmail is not connected yet');
     const second = await ask('Ok, how do I do that?');
     expect(second.tools).toContain(CONNECT_APP);
+  });
+
+  it('takes "email" to mean Outlook when Outlook is the connected one', async () => {
+    const {ask} = await setup(true, 'outlook');
+    for (const text of [
+      'Check my latest email',
+      'Kan je mijn laatste mails bekijken?',
+    ]) {
+      const asked = await ask(text);
+      expect(asked.tools).toEqual(
+        expect.arrayContaining([COMPOSIO_SEARCH, COMPOSIO_EXECUTE]),
+      );
+      expect(asked.user).toContain('Connected apps: Outlook');
+      expect(asked.user).not.toContain('Gmail is not connected');
+    }
+  });
+
+  it('offers the Outlook tools after Outlook is connected mid-chat', async () => {
+    const {store, ask} = await setup(false, 'outlook');
+    const first = await ask('Check my emails in Outlook');
+    expect(first.tools[0]).toBe(CONNECT_APP);
+    expect(first.user).toContain('Outlook is not connected yet');
+    runInAction(() =>
+      (store as any).applyConnections([
+        {id: 'ca_1', toolkit: 'outlook', status: 'active'},
+      ]),
+    );
+    const second = await ask('Done, I logged in. Try again');
+    expect(second.tools).toEqual(
+      expect.arrayContaining([COMPOSIO_SEARCH, COMPOSIO_EXECUTE]),
+    );
   });
 
   it('says nothing for a message about no app', async () => {

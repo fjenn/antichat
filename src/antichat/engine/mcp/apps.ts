@@ -18,7 +18,7 @@ export const KNOWN_APPS: KnownApp[] = [
     slug: 'gmail',
     title: 'Gmail',
     names: ['gmail', 'google mail'],
-    kinds: ['email', 'e mail', 'mail', 'emails', 'inbox'],
+    kinds: ['email', 'e mail', 'mail', 'emails', 'mails', 'inbox'],
   },
   {
     slug: 'googlecalendar',
@@ -41,7 +41,22 @@ export const KNOWN_APPS: KnownApp[] = [
     kinds: ['repos', 'repositories', 'pull requests'],
   },
   {slug: 'linear', title: 'Linear', names: ['linear'], kinds: ['issues']},
-  {slug: 'outlook', title: 'Outlook', names: ['outlook'], kinds: []},
+  {
+    slug: 'outlook',
+    title: 'Outlook',
+    names: ['outlook', 'hotmail'],
+    // Shared with Gmail and Google Calendar: a kind means the connected one.
+    kinds: [
+      'email',
+      'e mail',
+      'mail',
+      'emails',
+      'mails',
+      'inbox',
+      'calendar',
+      'meetings',
+    ],
+  },
 ];
 
 /** The apps shown first in the directory. */

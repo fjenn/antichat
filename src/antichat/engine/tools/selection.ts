@@ -485,9 +485,13 @@ export function createToolSelectionProvider(
       ...new Set([...activeChips(session.id), ...activeChips(undefined)]),
     ];
     // Tools that stay on for the chat once asked for (connected apps): a
-    // follow-up like "I connected it, try again" names no app.
+    // follow-up like "I connected it, try again" names no app. The last few
+    // messages count too: the app may have been connected after it was
+    // asked for, when its tools did not exist yet.
     const sticky = matchingTools(
-      context.userText,
+      [...previousUserTexts(context.messages).slice(-3), context.userText].join(
+        '\n',
+      ),
       catalog.all().filter(tool => tool.sticky),
     ).map(tool => tool.name);
     if (sticky.length > 0) {
