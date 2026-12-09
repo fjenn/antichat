@@ -699,21 +699,28 @@ export class ModelEngine<C = unknown> implements ModelPort {
     );
     // Android kills an app that runs out of memory mid-answer, with no way to
     // catch it. A model that cannot fit what is free right now is not loaded:
-    // the automatic choice steps down to a smaller model instead.
-    if (
-      device.snapshot.platform === 'android' &&
-      availableBytes !== undefined &&
-      !androidFitsFree(choice.model, choice.shape, policy, availableBytes)
-    ) {
-      this.dispatch(modelId, {
-        type: 'LOAD_FAILED',
-        reason: 'out_of_memory',
-        detail: `not enough free memory (${Math.round(availableBytes / 2 ** 20)} MB)`,
-      });
+    // a smaller model that fits is used instead, for now (nothing is demoted,
+    // free memory changes). The smallest model always gets a try.
+    const smaller =
+      device.snapshot.platform === 'android' && availableBytes !== undefined
+        ? this.androidMemoryFallback(modelId, availableBytes)
+        : null;
+    if (smaller !== null && availableBytes !== undefined) {
+      this.dispatch(modelId, {type: 'UNLOADED'});
       this.mutate(() => {
         this.activeModelId = null;
       });
-      await this.fallBackFrom(modelId);
+      this.notify({
+        kind: 'load_fell_back',
+        needsAnswer: false,
+        from: modelId,
+        to: smaller,
+      });
+      if (isInstalled(this.stateOf(smaller))) {
+        await this.load(smaller);
+      } else {
+        await this.startDownload(smaller, {thenLoad: true});
+      }
       return;
     }
     const weights = weightsFor(choice.model, choice.shape.backend);
@@ -776,6 +783,51 @@ export class ModelEngine<C = unknown> implements ModelPort {
       });
       await this.fallBackFrom(modelId);
     }
+  }
+
+  /**
+   * Android: when `modelId` cannot fit the memory free right now, the model to
+   * use instead: the largest smaller one that fits (an installed one first),
+   * else the smallest. Null when `modelId` fits or is already the smallest.
+   */
+  private androidMemoryFallback(
+    modelId: string,
+    availableBytes: number,
+  ): string | null {
+    const {policy} = this.catalog;
+    const current = this.choiceFor(modelId);
+    if (
+      !current ||
+      androidFitsFree(current.model, current.shape, policy, availableBytes)
+    ) {
+      return null;
+    }
+    const sizeOf = (choice: ModelChoice) =>
+      Math.min(...choice.model.files.map(f => f.sizeBytes));
+    const smaller = this.catalog.models
+      .filter(
+        model =>
+          !model.unrestricted &&
+          !isRevoked(this.catalog, model) &&
+          !model.capabilities.vision,
+      )
+      .map(model => this.choiceFor(model.id))
+      .filter(
+        (choice): choice is ModelChoice =>
+          choice !== null && sizeOf(choice) < sizeOf(current),
+      )
+      .sort((a, b) => sizeOf(b) - sizeOf(a));
+    if (smaller.length === 0) {
+      return null;
+    }
+    const fits = smaller.filter(choice =>
+      androidFitsFree(choice.model, choice.shape, policy, availableBytes),
+    );
+    const pick =
+      fits.find(choice => isInstalled(this.stateOf(choice.model.id))) ??
+      fits[0] ??
+      smaller[smaller.length - 1];
+    return pick.model.id;
   }
 
   /** Last link of the fallback chain: the next smaller model. */

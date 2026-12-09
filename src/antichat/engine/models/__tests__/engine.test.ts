@@ -1038,6 +1038,31 @@ describe('observation', () => {
     expect(engine.stateOf(E2B).status).toBe('loaded');
   });
 
+  it('uses a smaller model that fits when an Android phone has little free memory', async () => {
+    // Galaxy S21 FE: 5.24 GB, 1.28 GB free with other apps open.
+    const {engine, backend} = await start(android(5.24, 1.57), b => {
+      b.availableBytes = 1.28 * GB;
+    });
+    expect(engine.recommendedModelId).toBe(LFM);
+    await engine.getStarted();
+    await flush();
+    expect(engine.activeModelId).toBe('llama-3.2-1b');
+    expect(engine.stateOf('llama-3.2-1b').status).toBe('loaded');
+    expect(engine.stateOf(LFM).status).toBe('ready');
+    expect(noticeOf(engine, 'load_fell_back')).toMatchObject({
+      from: LFM,
+      to: 'llama-3.2-1b',
+    });
+    expect(backend.log.filter(l => l.startsWith('init'))).toEqual([
+      'init llama-3.2-1b cpu',
+    ]);
+    // Nothing is demoted: with memory free again, the usual model loads.
+    expect(engine.recommendedModelId).toBe(LFM);
+    backend.availableBytes = 3 * GB;
+    await engine.load(LFM);
+    expect(engine.activeModelId).toBe(LFM);
+  });
+
   it('runs on Android with the OpenCL weights', async () => {
     setAndroidOpenCl(true);
     const {engine, backend} = await start(android(15, 6));

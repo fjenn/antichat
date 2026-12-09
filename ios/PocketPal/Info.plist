@@ -60,6 +60,8 @@
 	<string>AntiChat uses Apple's on-device speech recognition for dictation. Your voice is processed on this phone and never leaves it.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Test builds of AntiChat connect to a server on your own network.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>AntiChat uses your location only when you ask about where you are or something near you, such as local weather. It stays on your phone; only the address lookup goes to OpenStreetMap.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>AntiChat uses your location only when you ask about where you are or something near you, such as local weather. It stays on your phone; only the address lookup goes to OpenStreetMap.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
