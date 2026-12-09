@@ -184,14 +184,16 @@ export function selectTools(input: SelectionInput): Selection {
     ).forEach(want);
     matched.slice(0, MAX_MATCHED).forEach(tool => want(tool.name));
   }
-  input.catalog
-    .filter(
-      tool =>
-        tool.tier === 'always' &&
-        tool.name !== SEARCH_TOOLS_NAME &&
-        usable(tool),
-    )
-    .forEach(tool => want(tool.name));
+  // Always-on tools; a sticky one (the user's connected apps) before the
+  // built-in defaults, which a message can still reach by name.
+  const always = input.catalog.filter(
+    tool =>
+      tool.tier === 'always' && tool.name !== SEARCH_TOOLS_NAME && usable(tool),
+  );
+  [
+    ...always.filter(tool => tool.sticky),
+    ...always.filter(tool => !tool.sticky),
+  ].forEach(tool => want(tool.name));
 
   const hasDeferred =
     caps.toolSearch &&

@@ -174,7 +174,9 @@ export function createComposioTools(
     description: `Find actions in the user's connected apps (${named}), such as reading email, listing events or sending a message. Call this first, then run the action it returns.`,
     parameters: SEARCH_PARAMETERS,
     kind: 'online',
-    tier: 'deferred',
+    // Offered every turn while an app is connected: "any new messages from
+    // my team?" names no app, and Composio has thousands of them.
+    tier: 'always',
     keywords: [...keywords, 'find', 'actions'],
     sticky: true,
     timeoutMs: 45_000,

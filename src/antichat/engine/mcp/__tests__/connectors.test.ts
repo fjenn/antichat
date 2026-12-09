@@ -354,13 +354,17 @@ describe('ConnectorsStore', () => {
     expect(catalog.has(COMPOSIO_SEARCH) && catalog.has(COMPOSIO_EXECUTE)).toBe(
       true,
     );
+    // Finding an action is always offered; the rest wait for search_tools.
+    expect(catalog.get(COMPOSIO_SEARCH)!.tier).toBe('always');
     expect(
       catalog
         .all()
+        .filter(tool => tool.name !== COMPOSIO_SEARCH)
         .every(tool => tool.tier === 'deferred' && tool.kind === 'online'),
     ).toBe(true);
+    expect(catalog.all().every(tool => tool.kind === 'online')).toBe(true);
 
-    // The model reaches them through search_tools only.
+    // The others are also reachable through search_tools.
     const finder = createSearchToolsTool({catalog});
     const found = await finder.execute({query: 'gmail email'}, ctx);
     expect(found.text).toContain(COMPOSIO_SEARCH);

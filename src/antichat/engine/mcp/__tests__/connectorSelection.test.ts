@@ -160,6 +160,12 @@ describe('connector tools reach the request', () => {
     );
   });
 
+  it('offers a connected app to a message that does not name it', async () => {
+    const {ask} = await setup(true, 'slack');
+    const asked = await ask('Any new messages from my team?');
+    expect(asked.tools).toContain(COMPOSIO_SEARCH);
+  });
+
   it('says nothing for a message about no app', async () => {
     const {store} = await setup(true);
     expect(connectorHint('What is 2 plus 2?', store)).toBeNull();
