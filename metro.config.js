@@ -14,8 +14,14 @@ const {assetExts, sourceExts} = defaultConfig.resolver;
 
 const config = {
   // ANTICHAT: bump when babel.config.js changes (Metro does not key its cache
-  // on Babel plugin options). 2 = Unistyles plugin enabled.
-  cacheVersion: 'antichat-2',
+  // on Babel plugin options). 2 = Unistyles plugin enabled. The build env
+  // flags babel.config.js bakes in are part of the key too: without them a
+  // store build reused a test build's code (crash reports on).
+  cacheVersion: [
+    'antichat-2',
+    process.env.ANTICHAT_RELAY_URL || '',
+    process.env.ANTICHAT_DIAG_URL || '',
+  ].join('|'),
   resolver: {
     //nodeModulesPaths: [...localPackagePaths], // update to resolver
     assetExts: assetExts.filter(ext => ext !== 'svg'),
