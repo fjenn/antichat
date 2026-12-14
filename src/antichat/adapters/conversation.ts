@@ -460,7 +460,7 @@ export function createConversationAdapter(
           }
           known = next;
           if (removed) {
-            store.syncAll().catch(report('syncAll'));
+            store.syncDeletions().catch(report('syncDeletions'));
           }
         },
       ),
