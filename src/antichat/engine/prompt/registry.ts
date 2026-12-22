@@ -88,6 +88,12 @@ export function composeSystemText(
     .join('\n\n');
 }
 
+/** What the user typed, without the notes `appendTurnContext` put after it. */
+export function withoutTurnContext(text: string): string {
+  const at = text.indexOf('\n\n[');
+  return at > 0 && text.trimEnd().endsWith(']') ? text.slice(0, at) : text;
+}
+
 /** Append turn context to the newest user message without mutating it. */
 export function appendTurnContext(
   messages: ChatMessage[],

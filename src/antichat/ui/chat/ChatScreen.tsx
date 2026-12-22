@@ -14,6 +14,7 @@ import {useSharedValue, type SharedValue} from 'react-native-reanimated';
 import {StyleSheet, useUnistyles} from 'react-native-unistyles';
 
 import {getPorts} from '../../adapters';
+import {saveAnswerAs} from '../../adapters/madeFiles';
 import type {
   ChatMessageView,
   ChatPort,
@@ -35,6 +36,7 @@ import {threadDebug} from './debug';
 import {Greeting, Starters} from './EmptyState';
 import {plainText} from './format';
 import {ReasoningSheet} from './ReasoningSheet';
+import {FileViewer} from '../files/FileViewer';
 import {SelectTextSheet} from './SelectTextSheet';
 import {ThreadActionsContext, type ThreadActions} from './thread/actions';
 import {ThreadList, type ThreadListHandle} from './thread/ThreadList';
@@ -397,6 +399,12 @@ const OpenThread = observer(function Open({
         KeyboardController.dismiss().catch(() => {});
         chatUi.selectText(message);
       },
+      saveAs: (message, format) => {
+        saveAnswerAs(message.id, message.text, format).catch(error => {
+          console.warn('[antichat] answer not saved', error);
+          toast.show({message: t('files.saveFailed'), kind: 'error'});
+        });
+      },
       switchVersion: (message, index) => {
         chat.switchVersion(conversationId, message.id, index).catch(() =>
           toast.show({
@@ -427,6 +435,10 @@ const OpenThread = observer(function Open({
         controller={controller}
         messageId={chatUi.reasoningFor}
         onClose={() => chatUi.showReasoning(null)}
+      />
+      <FileViewer
+        preview={chatUi.preview}
+        onClose={() => chatUi.showPreview(null)}
       />
       <SelectTextSheet
         message={chatUi.selecting}

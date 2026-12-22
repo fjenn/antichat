@@ -1,0 +1,8 @@
+appId: ${APP}
+---
+- tapOn: "sales.*"
+- waitForAnimationToEnd
+- tapOn:
+    text: "Open"
+    optional: true
+- waitForAnimationToEnd

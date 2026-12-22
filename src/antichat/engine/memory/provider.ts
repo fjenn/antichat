@@ -19,6 +19,7 @@ import type {
   SystemBlock,
   ToolDefinition,
 } from '../prompt/types';
+import {hasFiles} from '../files/provider';
 import type {ChatResolver} from './chatScope';
 import {hasMemoryCue} from './extraction';
 import {DigestStore, renderRecentChats} from './digest';
@@ -246,7 +247,9 @@ export function createMemoryProvider(
         text: snapshot.alwaysText,
       });
     }
-    if (snapshot.recentText) {
+    // What was asked about other files reads like an order for this one.
+    const aboutFiles = hasFiles(context) && !context.runtime.remote;
+    if (snapshot.recentText && !aboutFiles) {
       systemBlocks.push({
         id: RECENT_CHATS_BLOCK_ID,
         slot: 'session',

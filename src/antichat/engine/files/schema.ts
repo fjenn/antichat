@@ -45,6 +45,16 @@ const steps: MigrationStep[] = [
       'CREATE INDEX file_tables_file ON file_tables (file_id)',
     ],
   },
+  {
+    version: 2,
+    statements: [
+      // 'made' for a file the assistant created or changed; null = the user's.
+      'ALTER TABLE files ADD COLUMN origin TEXT',
+      // The first version of the file (null = this is it) and its number.
+      'ALTER TABLE files ADD COLUMN root_id TEXT',
+      'ALTER TABLE files ADD COLUMN version INTEGER',
+    ],
+  },
 ];
 
 /** Call before the conversation store is initialised (or before `migrate`). */

@@ -7,6 +7,12 @@ import {useSyncExternalStore} from 'react';
 
 import {appTitle} from '../../../engine/mcp/apps';
 import {
+  setWriting,
+  subscribeWriting,
+  writingNow,
+  type Writing,
+} from '../../../engine/documents/writing';
+import {
   subscribeToolEvents,
   type ToolEvent,
 } from '../../../engine/tools/events';
@@ -33,6 +39,7 @@ export function labelOf(event: Extract<ToolEvent, {type: 'started'}>): string {
 
 function onEvent(event: ToolEvent): void {
   if (event.type === 'started') {
+    setWriting(null);
     running = {callId: event.callId, label: labelOf(event)};
   } else if (event.type === 'result' || event.type === 'error') {
     if (running?.callId !== event.callId) {
@@ -56,6 +63,11 @@ function subscribe(listener: () => void): () => void {
       running = null;
     }
   };
+}
+
+/** The file the model is writing in the live answer, or null. */
+export function useWriting(): Writing | null {
+  return useSyncExternalStore(subscribeWriting, writingNow, () => null);
 }
 
 /** Label of the tool at work, or null. Only meaningful for a live answer. */

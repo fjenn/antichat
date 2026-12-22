@@ -1,0 +1,6 @@
+# Empties the message box.
+appId: ${APP}
+---
+- tapOn:
+    id: "composer-input"
+- eraseText: 300

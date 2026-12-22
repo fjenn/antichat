@@ -36,6 +36,7 @@ import {
   InitAttempt,
   InitChainError,
   LoadJournal,
+  androidContextFor,
   androidFitsFree,
   planInitAttempts,
   runInitChain,
@@ -145,6 +146,8 @@ const HISTORY_KEY = 'antichat.models.history';
 
 /** Restarts of a broken transfer before the user is asked to retry. */
 const MAX_AUTO_RESTARTS = 2;
+/** Tokens a chat with tools and a file needs at the least. */
+const ROOMY_CONTEXT = 4096;
 
 export class ModelEngine<C = unknown> implements ModelPort {
   private readonly autoRestarts = new Map<string, number>();
@@ -787,8 +790,8 @@ export class ModelEngine<C = unknown> implements ModelPort {
 
   /**
    * Android: when `modelId` cannot fit the memory free right now, the model to
-   * use instead: the largest smaller one that fits (an installed one first),
-   * else the smallest. Null when `modelId` fits or is already the smallest.
+   * use instead: one that fits with a usable context (an installed one first,
+   * then a default of the catalogue), else the smallest. Null when `modelId` fits or is already the smallest.
    */
   private androidMemoryFallback(
     modelId: string,
@@ -809,7 +812,7 @@ export class ModelEngine<C = unknown> implements ModelPort {
         model =>
           !model.unrestricted &&
           !isRevoked(this.catalog, model) &&
-          !model.capabilities.vision,
+          (model.role === 'default' || !model.capabilities.vision),
       )
       .map(model => this.choiceFor(model.id))
       .filter(
@@ -823,8 +826,20 @@ export class ModelEngine<C = unknown> implements ModelPort {
     const fits = smaller.filter(choice =>
       androidFitsFree(choice.model, choice.shape, policy, availableBytes),
     );
+    const installed = fits.filter(choice =>
+      isInstalled(this.stateOf(choice.model.id)),
+    );
+    // Room for tools and a file: a larger model with the smallest context is
+    // worse to use than a smaller one with a whole one. And nothing is
+    // downloaded unasked that is not one of the models the app is tuned for.
+    const roomy = (choice: ModelChoice) =>
+      androidContextFor(choice.model, choice.shape, policy, availableBytes) >=
+      Math.min(choice.shape.contextSize, ROOMY_CONTEXT);
     const pick =
-      fits.find(choice => isInstalled(this.stateOf(choice.model.id))) ??
+      installed.find(roomy) ??
+      installed[0] ??
+      fits.find(choice => choice.model.role === 'default' && roomy(choice)) ??
+      fits.find(roomy) ??
       fits[0] ??
       smaller[smaller.length - 1];
     return pick.model.id;

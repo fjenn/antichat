@@ -65,7 +65,7 @@ describe('markdown renderer invariants', () => {
     );
   });
 
-  it.each(['katex', 'react-native-render-html', 'marked'])(
+  it.each(['katex', 'react-native-render-html'])(
     'does not depend on %s',
     name => {
       expect(allDeps[name]).toBeUndefined();
@@ -74,4 +74,13 @@ describe('markdown renderer invariants', () => {
       ).toEqual([]);
     },
   );
+
+  // ANTICHAT: files are made with it (engine/documents); replies never are.
+  it('renders no reply with marked', () => {
+    expect(
+      importers(/(from\s+|require\()['"]marked(\/[^'"]*)?['"]/).filter(
+        file => !file.includes('antichat/engine/documents/'),
+      ),
+    ).toEqual([]);
+  });
 });

@@ -16,21 +16,23 @@
  *  5. tools        built-in tools become talents, selection joins the seam;
  *  6. memory       project and memory providers and tools (keyword search;
  *                  the embedder joins when `embeddings` is on);
- *  7. models       device classified, model selected (downloads start only
+ *  7. files        attached files and files the assistant makes: their
+ *                  provider (25) and tools;
+ *  8. models       device classified, model selected (downloads start only
  *                  when the UI asks). Last, because it is the slow step and
  *                  nothing above needs its result to register.
  *
  * Request providers run by their own `order`, not by install order:
- * system prompt (10) → skills (20) → tools (30) → project (40) →
- * memory (50) → context fitting (900, a transform).
+ * system prompt (10) → skills (20) → files (25) → tools (30) →
+ * project (40) → memory (50) → context fitting (900, a transform).
  *
- * Not installed in the first version: the files engine (`engine/files/`,
- * `installFilesEngine`) and the embedding model. Both are complete behind
- * their own install calls; see `docs/antichat/m10-files-engine.md`.
+ * The embedding model is complete behind `embeddings` and off: files and
+ * memories are searched by keyword.
  */
 import type {ConversationAdapter} from '../adapters/conversation';
 import type {ModelRuntime} from '../adapters/model';
 import type {EmbeddingRuntime} from './embeddingRuntime';
+import {hasFiles, hasFileTools} from './files/provider';
 import type {MemoryEngine} from './memory/engine';
 import type {DeviceClass as PromptDeviceClass} from './prompt/types';
 
@@ -41,6 +43,7 @@ export const ENGINE_INSTALL_ORDER = [
   'prompt',
   'tools',
   'memory',
+  'files',
   'models',
 ] as const;
 export type EngineStep = (typeof ENGINE_INSTALL_ORDER)[number];
@@ -148,6 +151,7 @@ async function install(
 
   await step('schemas', () => {
     require('./memory/install').registerMemorySchemas();
+    require('./files/schema').registerFilesMigrations();
   });
   await step('connectivity', () => startConnectivity());
   const store = await step('store', () => conversations.store());
@@ -174,7 +178,11 @@ async function install(
 
   await step('tools', () => {
     removers.push(
-      require('./tools/install').installToolEngine({connectivity: online}),
+      require('./tools/install').installToolEngine({
+        connectivity: online,
+        hasAttachment: hasFiles,
+        hasFileTools,
+      }),
     );
   });
 
@@ -203,6 +211,21 @@ async function install(
       }),
     );
     return engine;
+  });
+
+  await step('files', async () => {
+    if (!store) {
+      throw new Error('antichat.db is not open');
+    }
+    const files =
+      require('./files/install') as typeof import('./files/install');
+    await files.installFilesEngine({
+      db: store.db,
+      store,
+      embedding: options.embeddings ? embedding.service : undefined,
+      deviceClass: promptClass,
+    });
+    removers.push(files.uninstallFilesEngine);
   });
 
   await step('models', async () => {

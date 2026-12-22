@@ -32,6 +32,8 @@ export interface ThreadRow {
   live: boolean;
   phase: GenerationPhase | null;
   phaseLabel?: string;
+  /** The file that came with the question this answer is for. */
+  reads?: string;
   /** Newest message of the thread: it shows the follow-ups. */
   last: boolean;
   /** Newest answer of the thread: only it can be regenerated in place. */
@@ -418,11 +420,18 @@ export class ThreadController {
     const rows = messages.map((message, index) => {
       seen.add(message.id);
       const live = this.live?.messageId === message.id;
+      const before = this.cache.get(message.id);
+      if (!live && before && !before.row.live && before.text !== message.text) {
+        // Corrected after it was finished: show the stored text.
+        this.streams.get(message.id)?.dispose();
+        this.streams.delete(message.id);
+      }
       const stream = this.streams.get(message.id);
       const partial = {
         live,
         phase: live ? this.phase : null,
         phaseLabel: live ? this.phaseLabel : undefined,
+        reads: live ? messages[index - 1]?.attachments?.[0]?.name : undefined,
         last: index === messages.length - 1,
         lastAnswer: index === lastAnswerIndex,
         busy: generating,

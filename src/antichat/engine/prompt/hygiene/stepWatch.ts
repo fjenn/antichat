@@ -7,6 +7,8 @@
  *   thinking off.
  * - An answer that has started repeating itself: 'stop'. The runner stops;
  *   the repeated tail is already cut from the visible text.
+ * - An answer that talks about its tools instead of calling one: 'call'. The
+ *   runner drops the step and asks for the call itself.
  */
 import {looksRunaway} from '../../tools/loopGuard';
 import {balanceStepThink, cleanModelOutput} from './index';
@@ -17,11 +19,18 @@ export const silentThinkers = new Set<string>();
 /** About 2,000 tokens of thinking with no answer yet. */
 export const THINKING_BUDGET_CHARS = 8000;
 
-export type StepVerdict = 'cut' | 'stop' | null;
+export type StepVerdict = 'cut' | 'stop' | 'call' | null;
 
 export function watchStep(
   step: {content: string; reasoning: string},
-  options: {silent?: boolean; budgetChars?: number} = {},
+  options: {
+    silent?: boolean;
+    budgetChars?: number;
+    /** Recognises talk about the tools; only given when they matter. */
+    aboutTools?: (text: string, done?: boolean) => boolean;
+    /** The step is over: this is all of it. */
+    done?: boolean;
+  } = {},
 ): StepVerdict {
   const cleaned = cleanModelOutput(
     balanceStepThink(step.content, {assumeOpen: options.silent}),
@@ -29,6 +38,9 @@ export function watchStep(
   );
   const answer = cleaned.content.trim();
   if (answer) {
+    if (options.aboutTools?.(answer, options.done)) {
+      return 'call';
+    }
     return cleaned.loopDetected || looksRunaway(answer) ? 'stop' : null;
   }
   const thinking = `${step.reasoning}${cleaned.reasoning ?? ''}`;

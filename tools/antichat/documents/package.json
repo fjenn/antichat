@@ -1,0 +1,1 @@
+{"name":"antichat-documents-tools","private":true,"description":"Dev only: builds and tests the document engine. Not part of the app bundle.","dependencies":{"pyodide":"314.0.8"}}

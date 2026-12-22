@@ -24,6 +24,7 @@ import {cleanForContext} from './hygiene';
 import {familyProfile} from './modelFamily';
 import {afterReplyQueue} from './afterReply';
 import {getLastSentRequest, resolveSeamRuntime} from './seam';
+import {withoutTurnContext} from './registry';
 import {generateTitle} from './title';
 import type {ChatMessage, RuntimeInfo} from './types';
 
@@ -73,7 +74,7 @@ export async function runPostTurn(
   const result: PostTurnResult = {followUps: [], compacted: false};
   const users = messages.filter(message => message.role === 'user');
   const lastUser = users.length
-    ? messageText(users[users.length - 1]).text
+    ? withoutTurnContext(messageText(users[users.length - 1]).text)
     : '';
   if (!reply || !lastUser) {
     return result;

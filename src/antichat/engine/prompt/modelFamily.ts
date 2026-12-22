@@ -147,3 +147,27 @@ export function samplingFor(
   const profile = familyProfile(family);
   return {...(thinking ? profile.samplingThinking : profile.sampling)};
 }
+
+/**
+ * The models for phones with little memory: LFM3 1.7B, and what stands in
+ * for it when even that does not fit (Llama 3.2 1B). They write and answer,
+ * but do not change a spreadsheet or a long text reliably.
+ */
+export const isSmallModel = (runtime: {
+  family: ModelFamily;
+  modelName?: string;
+  remote?: boolean;
+}): boolean =>
+  !runtime.remote &&
+  (runtime.family === 'lfm3' ||
+    /(?<![\d.])(?:0\.\d+|1(?:\.\d+)?)\s?b(?![a-z])/i.test(
+      runtime.modelName ?? '',
+    ));
+
+/**
+ * Smaller still than LFM3: what runs when even that has no room. It cannot
+ * make or change files, nor work out a total, so the app does not let it try.
+ */
+export const isStandInModel = (
+  runtime: Parameters<typeof isSmallModel>[0],
+): boolean => isSmallModel(runtime) && runtime.family !== 'lfm3';

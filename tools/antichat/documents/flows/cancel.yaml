@@ -1,0 +1,13 @@
+appId: ${APP}
+---
+- tapOn:
+    id: "composer-input"
+- inputText: "Write a 3 page report about the history of Lisbon as a Word document"
+- tapOn:
+    id: "composer-(send|primary)"
+- extendedWaitUntil:
+    visible: "Writing.*words"
+    timeout: 40000
+- tapOn:
+    id: "composer-(send|primary|stop)"
+- waitForAnimationToEnd

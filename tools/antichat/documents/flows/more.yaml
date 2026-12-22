@@ -1,0 +1,6 @@
+appId: ${APP}
+---
+- tapOn:
+    id: "made-file-more"
+    index: 0
+- waitForAnimationToEnd

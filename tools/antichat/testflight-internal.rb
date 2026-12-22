@@ -15,7 +15,7 @@ require "base64"
 require "net/http"
 require "uri"
 
-BUNDLE = "ai.antichat.app"
+BUNDLE = ENV.fetch("ASC_BUNDLE", "ai.antichat.app")
 IPA = ARGV[0] or abort "usage: #{$PROGRAM_NAME} <AntiChat.ipa>"
 KEY_PATH = ENV.fetch("ASC_KEY_PATH")
 KEY_ID = ENV.fetch("ASC_KEY_ID")

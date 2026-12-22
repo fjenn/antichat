@@ -321,6 +321,36 @@ describe('first run on the scripted backend', () => {
     expect(r.port.notices.some(n => n.kind === 'load_fell_back')).toBe(true);
   });
 
+  it('shows the download of the smaller model that stands in', async () => {
+    const r = start({device: 'large'});
+    await r.coordinator.boot();
+    r.coordinator.getStarted();
+    await until(() => r.coordinator.chatReady);
+    const from = r.port.recommendedModelId!;
+    const to = r.port.models.find(model => model.id !== from)!.id;
+    const progress = {fraction: 0.4, receivedBytes: 4, totalBytes: 10};
+    const states: Record<string, unknown> = {
+      [from]: {status: 'ready'},
+      [to]: {status: 'downloading', progress, paused: false},
+    };
+    const port = {
+      phase: 'ready',
+      activeModelId: null,
+      recommendedModelId: from,
+      models: r.port.models.map(model => ({
+        ...model,
+        state: states[model.id] ?? model.state,
+      })),
+      notices: [{id: 'n', kind: 'load_fell_back', from, to}],
+      stateOf: (id: string) => states[id],
+    };
+    (r.coordinator as unknown as {model: unknown}).model = port;
+    expect(r.coordinator.status()).toMatchObject({
+      kind: 'downloading',
+      fraction: 0.4,
+    });
+  });
+
   it('loads the installed model again after a restart', async () => {
     const storage = new MemoryStorage();
     const first = start({storage});

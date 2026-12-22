@@ -379,6 +379,31 @@ describe('runToolTurn', () => {
     expect(result.text).toBe('Sent.');
   });
 
+  it('nudges once when the model says it will do something and stops', async () => {
+    const {list, log} = tools();
+    const {engine, requests} = scriptedEngine([
+      {
+        content:
+          'I found some news from today. I will now update the document with this information.',
+      },
+      {
+        calls: [
+          {
+            name: 'email_send',
+            args: {to: ['anna@example.com'], body: 'News'},
+          },
+        ],
+      },
+      {content: 'Done.'},
+    ]);
+    const result = await runToolTurn(
+      base(engine, list, 'Can find news of today.'),
+    );
+    expect(result.flags.actionNudge).toBe(true);
+    expect(requests[1].messages.at(-1).content).toContain('You said you will');
+    expect(log).toHaveLength(1);
+  });
+
   it('strips leaked thinking and control markup from the answer', async () => {
     const {list} = tools();
     const {engine} = scriptedEngine([

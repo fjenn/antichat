@@ -1,6 +1,8 @@
 /**
  * CSV and friends: RFC 4180 parsing, delimiter sniffing, typed cells.
  */
+import {amountOf} from '../../documents/create/amounts';
+import {isGrandTotal} from '../../documents/create/totals';
 import {ExtractError} from './types';
 import type {
   Cell,
@@ -117,6 +119,56 @@ export function typeColumns(rows: string[][], width: number): Cell[][] {
     });
   }
   return out;
+}
+
+/**
+ * The rows as SQL can count them: "7,80 €" is an amount (as text, a sum
+ * would take the 7 only), and a total is not one more row.
+ */
+export function countable(rows: Cell[][]): Cell[][] {
+  const width = Math.max(0, ...rows.slice(0, 50).map(row => row.length));
+  const out = rows.map(row => [...row]);
+  for (let c = 0; c < width; c++) {
+    const filled = rows.map(row => row[c]).filter(v => (v ?? null) !== null);
+    const signs = new Set(
+      filled.map(v => /[$€£¥₹]/.exec(String(v))?.[0] ?? ''),
+    );
+    if (
+      signs.size === 1 &&
+      !signs.has('') &&
+      filled.every(v => amountOf(String(v)) !== null)
+    ) {
+      out.forEach(row => {
+        row[c] = (row[c] ?? null) === null ? null : amountOf(String(row[c]));
+      });
+    }
+  }
+  return withoutTotal(out);
+}
+
+/**
+ * The rows without a last row "Total": added up with the others it would
+ * count everything twice. Only when it is the sum of the rows above.
+ */
+function withoutTotal(rows: Cell[][]): Cell[][] {
+  const last = rows[rows.length - 1];
+  const label = last?.find(cell => cell !== null);
+  if (rows.length < 3 || typeof label !== 'string' || !isGrandTotal(label)) {
+    return rows;
+  }
+  const items = rows.slice(0, -1);
+  const adds = last.some((total, c) => {
+    const values = items.map(row => row[c]);
+    return (
+      typeof total === 'number' &&
+      values.every(value => value === null || typeof value === 'number') &&
+      Math.abs(
+        values.reduce<number>((sum, value) => sum + Number(value ?? 0), 0) -
+          total,
+      ) < 0.005
+    );
+  });
+  return adds ? items : rows;
 }
 
 /** Header names that are valid, unique and never empty. */

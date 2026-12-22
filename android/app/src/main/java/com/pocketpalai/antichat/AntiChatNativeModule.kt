@@ -187,6 +187,16 @@ class AntiChatNativeModule(reactContext: ReactApplicationContext) :
     }
   }
 
+  /** Firebase Test Lab phones set this; the active-user count tags them as tests. */
+  @ReactMethod
+  fun isTestLab(promise: Promise) {
+    promise.resolve(try {
+      android.provider.Settings.System.getString(reactApplicationContext.contentResolver, "firebase.test.lab") == "true"
+    } catch (e: Exception) {
+      false
+    })
+  }
+
   @ReactMethod
   fun launchAction(promise: Promise) {
     promise.resolve(com.pocketpal.MainActivity.launchAction)

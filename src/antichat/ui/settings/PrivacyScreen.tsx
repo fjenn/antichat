@@ -84,6 +84,11 @@ export const PrivacyScreen = observer(function Privacy() {
           title={t('settings.privacy_.online3')}
           hint={t('settings.privacy_.online3Hint')}
         />
+        <Line
+          icon="phone"
+          title={t('settings.privacy_.online4')}
+          hint={t('settings.privacy_.online4Hint')}
+        />
       </Group>
       <Group
         title={t('settings.privacy_.neverTitle')}

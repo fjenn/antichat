@@ -167,6 +167,35 @@ const sizeOf = async (path: string): Promise<number> => {
 const unlinkQuietly = (path: string) =>
   RNFS.unlink(path).catch(() => undefined);
 
+/**
+ * Android: a model file put in the app's own external folder
+ * (`Android/data/<app>/files/models/<file name>`) or in
+ * `/data/local/tmp/antichat-models/` by `adb` (device labs, emulators) is
+ * taken instead of downloading it. Only the app and `adb` can write there,
+ * and the file still has to pass the hash check like a download.
+ */
+async function sideloaded(
+  file: CatalogFile,
+): Promise<{path: string; keep: boolean} | null> {
+  if (Platform.OS !== 'android') {
+    return null;
+  }
+  const name = file.path.slice(file.path.lastIndexOf('/') + 1);
+  const places = [
+    {
+      dir: RNFS.ExternalDirectoryPath && `${RNFS.ExternalDirectoryPath}/models`,
+      keep: false,
+    },
+    {dir: '/data/local/tmp/antichat-models', keep: true},
+  ];
+  for (const {dir, keep} of places) {
+    if (dir && (await sizeOf(`${dir}/${name}`)) === file.sizeBytes) {
+      return {path: `${dir}/${name}`, keep};
+    }
+  }
+  return null;
+}
+
 export class PocketPalModelBackend implements ModelBackend<LoadedContext> {
   /** Set by `createModelRuntime`; tokens feed the engine's speed calibration. */
   meter: TokenMeter = {
@@ -267,6 +296,14 @@ export class PocketPalModelBackend implements ModelBackend<LoadedContext> {
         this.askedForNotifications = true;
         // Not awaited: the download does not wait for the answer.
         requestNotificationPermission().catch(() => false);
+      }
+      const local = await sideloaded(file);
+      if (local) {
+        await (local.keep
+          ? RNFS.copyFile(local.path, destination)
+          : RNFS.moveFile(local.path, destination));
+        report(file.sizeBytes);
+        return;
       }
       const notice = downloadNotice();
       inner = startFileDownload(

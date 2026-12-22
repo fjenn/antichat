@@ -6,7 +6,7 @@ import {useT} from '../../../locales';
 import {ContextMenu, InlineError, Text} from '../../primitives';
 import {errorMessage} from '../format';
 import {ActionRow} from './ActionRow';
-import {AnswerExtras} from './AnswerExtras';
+import {AnswerExtras, AnswerFiles} from './AnswerExtras';
 import {MemoryUsedChip} from '../../memory';
 import {openMemoryScreen as openMemory} from '../../../app/navigate';
 import {useThreadActions} from './actions';
@@ -16,7 +16,7 @@ import {ReasoningRow} from './ReasoningRow';
 import {typesetSoon, useScrollPace} from './scrollPace';
 import {PendingDot, PulsingText} from './StatusBits';
 import type {ThreadRow} from './ThreadController';
-import {useRunningTool} from './toolActivity';
+import {useRunningTool, useWriting} from './toolActivity';
 
 export interface AssistantMessageProps {
   row: ThreadRow;
@@ -41,6 +41,7 @@ export const AssistantMessage = memo(function Answer({
   // answer took before; the real thing follows when the scroll slows down.
   const pace = useScrollPace();
   const tool = useRunningTool();
+  const writing = useWriting();
   const [typeset, setTypeset] = useState(live || pace === 'normal');
   useEffect(() => {
     if (pace === 'normal' && !typeset) {
@@ -73,7 +74,15 @@ export const AssistantMessage = memo(function Answer({
   const hasText = (live && !!stream) || message.text.trim().length > 0;
   const done = !live && message.status !== 'error';
   const failed = message.status === 'error';
-  const toolLabel = live ? tool : null;
+  const toolLabel = !live
+    ? null
+    : (tool ??
+      (writing
+        ? t(writing.words < 10 ? 'files.writing' : 'files.writingWords', {
+            name: writing.name ?? t('files.aFile'),
+            count: writing.words,
+          })
+        : null));
 
   return (
     <View testID="assistant-message" onLayout={onLayout} style={styles.row}>
@@ -87,6 +96,8 @@ export const AssistantMessage = memo(function Answer({
             ? row.phaseLabel
             : t('status.loadingModel')}
         </PulsingText>
+      ) : waiting && row.reads ? (
+        <PulsingText>{t('files.readingName', {name: row.reads})}</PulsingText>
       ) : waiting ? (
         <PendingDot testID="answer-pending" />
       ) : null}
@@ -150,6 +161,12 @@ export const AssistantMessage = memo(function Answer({
           style={hasText ? styles.errorAfterText : undefined}
         />
       ) : null}
+      {done && !hasText && message.status === 'stopped' ? (
+        <Text testID="answer-stopped" color="textSecondary">
+          {t('thread.stopped')}
+        </Text>
+      ) : null}
+      {done ? <AnswerFiles messageId={message.id} /> : null}
       {done && hasText ? <ActionRow message={message} busy={busy} /> : null}
       {/* Web sources and the Connect card of this answer's tools. */}
       {done ? (

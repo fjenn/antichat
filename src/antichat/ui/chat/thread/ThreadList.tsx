@@ -37,6 +37,7 @@ import {
 } from '@legendapp/list/keyboard';
 import {StyleSheet} from 'react-native-unistyles';
 
+import {subscribeTurnExtras, turnExtrasFor} from '../../../adapters/turnExtras';
 import {shouldPinOnSend, shouldReleaseBlank} from './rules';
 import {noteScroll, resetScrollPace} from './scrollPace';
 import {ScrollToBottomButton} from './ScrollToBottomButton';
@@ -51,6 +52,8 @@ export const PIN_GAP = 4;
 const BOTTOM_BUTTON_AFTER = 96;
 /** Within this much of the end, a streaming answer is followed. */
 const FOLLOW_SLACK = 48;
+/** A file card is drawn when the answer is done: it is followed this long. */
+const CARD_FOLLOW_MS = 1500;
 /** The pin animation: one move, the same on both platforms. */
 const PIN_MS = 320;
 const PIN_EASING = Easing.bezier(0.3, 0, 0.1, 1);
@@ -105,6 +108,19 @@ export const ThreadList = forwardRef<ThreadListHandle, ThreadListProps>(
     const landedTurn = useRef(snapshot.turn);
     const generating = useRef(snapshot.generating);
     generating.current = snapshot.generating;
+    /** Until when the end of a finished answer with a file is followed. */
+    const cardUntil = useRef(0);
+    const newestId = snapshot.rows[snapshot.rows.length - 1]?.message.id;
+    useLayoutEffect(() => {
+      if (snapshot.generating) {
+        return () => {
+          cardUntil.current =
+            newestId && turnExtrasFor(newestId).files?.length
+              ? Date.now() + CARD_FOLLOW_MS
+              : 0;
+        };
+      }
+    }, [newestId, snapshot.generating]);
     const anchor = useRef<number | undefined>(undefined);
     anchor.current = anchorIndex;
     const pinOffset = topInset + PIN_GAP;
@@ -145,14 +161,14 @@ export const ThreadList = forwardRef<ThreadListHandle, ThreadListProps>(
       const below = at.contentEnd - (at.state.scroll + at.visible);
       if (
         below > 1 &&
-        generating.current &&
+        (generating.current || Date.now() < cardUntil.current) &&
         following.current &&
         !userScrolling.current &&
         !pinningRef.current
       ) {
         listRef.current?.scrollToOffset({
           offset: at.contentEnd - at.visible,
-          animated: false,
+          animated: !generating.current,
         });
         setAwayFromLatest(false);
         return;
@@ -385,6 +401,36 @@ export const ThreadList = forwardRef<ThreadListHandle, ThreadListProps>(
       const state = listRef.current?.getState();
       return state?.listen('totalSize', checkLatest);
     }, [checkLatest]);
+
+    // The card can come after the answer is done (a rewritten file is saved
+    // then), and gets its height later still: look again a few times.
+    useEffect(() => {
+      let looks: Array<ReturnType<typeof setTimeout>> = [];
+      const count = () =>
+        (newestId && turnExtrasFor(newestId).files?.length) || 0;
+      const look = () => {
+        cardUntil.current = Date.now() + CARD_FOLLOW_MS;
+        looks.forEach(clearTimeout);
+        looks = [100, 500, CARD_FOLLOW_MS - 100].map(after =>
+          setTimeout(checkLatest, after),
+        );
+      };
+      if (!snapshot.generating && Date.now() < cardUntil.current) {
+        look();
+      }
+      let seen = count();
+      const stop = subscribeTurnExtras(() => {
+        const now = count();
+        if (now > seen) {
+          look();
+        }
+        seen = now;
+      });
+      return () => {
+        stop();
+        looks.forEach(clearTimeout);
+      };
+    }, [checkLatest, newestId, snapshot.generating]);
 
     // A finger on the list ends the landing: the user decides from here.
     const onScrollBeginDrag = useCallback(() => {

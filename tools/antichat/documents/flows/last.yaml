@@ -1,0 +1,13 @@
+appId: ${APP}
+---
+- scrollUntilVisible:
+    element:
+      id: "made-file-open"
+      index: 2
+    direction: DOWN
+    timeout: 8000
+    optional: true
+- tapOn:
+    id: "made-file-open"
+    index: 2
+- waitForAnimationToEnd

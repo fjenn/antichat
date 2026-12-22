@@ -52,6 +52,12 @@ export interface CreateVoicePortOptions {
   deviceClass: VoiceDeviceClass;
   /** Languages of the phone, most preferred first (BCP-47). */
   deviceLocales: readonly string[];
+  /**
+   * The language the user last spoke or typed in ("en"), read at each
+   * dictation. With the 'auto' setting it beats the phone's language for a
+   * recogniser that cannot detect languages (Apple's).
+   */
+  languageHint?: () => string | undefined;
   /** `AppleTranscription` of `@react-native-ai/apple`, once it is a dependency. */
   appleTranscription?: AppleTranscriptionModule;
   /**
@@ -114,11 +120,46 @@ export async function createVoicePort(
       .catch(() => false),
   ]);
   let engines = await installedEngines();
-  const locale = (setting: string) =>
+  const hint = (): string | undefined => {
+    try {
+      return options.languageHint?.();
+    } catch {
+      return undefined;
+    }
+  };
+  const locale = (setting: string, withHint = true) =>
     listeningLocale(
-      {setting, deviceLocales: options.deviceLocales},
+      {
+        setting,
+        deviceLocales: options.deviceLocales,
+        detected: withHint ? hint() : undefined,
+      },
       systemLocales,
     );
+  /**
+   * The locale of one dictation. A language the user switched to may still
+   * need its system assets: they are fetched now, and when that fails the
+   * phone's language is used, as before the hint existed.
+   */
+  const dictationLocale = async (setting: string): Promise<string> => {
+    const match = locale(setting);
+    if (!match) {
+      throw new Error(`no on-device recognition for ${setting}`);
+    }
+    if (setting !== 'auto' || !system) {
+      return match;
+    }
+    const ready = async () =>
+      Boolean((await system.support(match).catch(() => null))?.onDevice);
+    if (await ready()) {
+      return match;
+    }
+    await system.prepare?.(match).catch(() => {});
+    if (await ready()) {
+      return match;
+    }
+    return locale(setting, false) ?? match;
+  };
   const systemLocale = locale(language);
   const systemOnDevice = Boolean(
     system && systemLocale && (await system.support(systemLocale))?.onDevice,
@@ -165,13 +206,7 @@ export async function createVoicePort(
   const stt: SttAdapter =
     memory.stt.adapter === 'system' && system
       ? new FallbackSttAdapter(
-          new SystemSttAdapter(system, async setting => {
-            const match = locale(setting);
-            if (!match) {
-              throw new Error(`no on-device recognition for ${setting}`);
-            }
-            return match;
-          }),
+          new SystemSttAdapter(system, dictationLocale),
           async () => {
             await options.ensureWhisper?.(tier());
             return whisper();

@@ -175,6 +175,21 @@ describe('connector tools reach the request', () => {
     const {store} = await setup(true);
     expect(connectorHint('What is 2 plus 2?', store)).toBeNull();
   });
+
+  it('takes "notes" in a request for a file as what the file is about', async () => {
+    const {store} = await setup(false, 'none-files');
+    const hint = (text: string) => connectorHint(text, store);
+    expect(
+      hint('Make a PowerPoint from these notes: launch 4 March'),
+    ).toBeNull();
+    expect(hint('Make a calendar for 2027 in Excel')).toBeNull();
+    expect(hint('Make a PDF of my unread emails')).toContain('Gmail');
+    expect(hint('Make a Word document from my Notion page')).toContain(
+      'Notion',
+    );
+    // Without a file nothing changes.
+    expect(hint('Find my notes about the launch')).toContain('Notion');
+  });
 });
 
 describe('a server model', () => {

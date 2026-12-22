@@ -121,6 +121,10 @@ export class FakeFiles extends Emitter implements FilesPort {
     this.emit();
   }
 
+  markSent(conversationId: string | null): void {
+    this.clear(conversationId);
+  }
+
   async recentPhotos(limit: number): Promise<AttachmentRef[]> {
     return Array.from({length: Math.min(limit, 4)}, (_, index) => ({
       ...SAMPLES.photos,

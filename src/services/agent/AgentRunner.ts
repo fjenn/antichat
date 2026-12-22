@@ -79,6 +79,17 @@ class EventQueue<T> {
 }
 
 /**
+ * ANTICHAT: engines send all the text so far with every chunk, not the new
+ * piece. Adding those up made a short thought look like an endless one.
+ * The end of it may still change, so its start decides.
+ */
+const grown = (before: string, chunk = ''): string =>
+  chunk.startsWith(before.slice(0, 24)) &&
+  (before.length > 24 || chunk.length >= before.length)
+    ? chunk
+    : before + chunk;
+
+/**
  * Project a llama.rn streaming chunk into a step-shaped delta. We
  * forward the parsed tool_calls (when present) so the reducer can
  * populate `pendingTalentNames` and the persistence layer can update
@@ -270,6 +281,8 @@ export async function* runAgent(
     maxTurns = DEFAULT_MAX_TURNS,
     signal,
     watchStep,
+    isStuck,
+    watchCall,
     moreTools,
   } = options;
   // ANTICHAT: the offer can grow during the run (see moreTools).
@@ -299,9 +312,15 @@ export async function* runAgent(
 
   let messages = initialParams.messages;
   let turn = 0;
+  // ANTICHAT: a tool did its work in this run (see tool_choice).
+  let worked = false;
   let forceFinal = false;
   // ANTICHAT: the forced final runs with thinking off after a cut step.
   let thinkingOff = false;
+  // ANTICHAT: cut steps tried again because their tool call is required.
+  let retries = 0;
+  // ANTICHAT: the model talked about its tool instead of calling it.
+  let mustCall = false;
   // Holds the engine's CompletionResult after each turn finishes.
   // Mutated from inside the streaming-bridge `.then` handler (the
   // `as CompletionResult | null` cast is a TS hint so that the
@@ -330,7 +349,9 @@ export async function* runAgent(
       let accumulatedText = '';
       let reasoningText = '';
       let watchedDeltas = 0;
-      let cut: 'cut' | 'stop' | null = null;
+      let cut = null as 'cut' | 'stop' | 'call' | null;
+      // ANTICHAT: a call whose long text is ended for the model (watchCall).
+      let ended: {name: string; arguments: string} | null = null;
       let markerSeenThisStep = false;
       // Per-step generation metrics (post-hoc display in chip / preview
       // footer). Counts streaming `token` events that carry tool_calls
@@ -341,26 +362,37 @@ export async function* runAgent(
 
       // Bridge engine streaming callback into the iterator.
       const queue = new EventQueue<AgentEvent>();
+      const quiet = thinkingOff
+        ? ({
+            enable_thinking: false,
+            chat_template_kwargs: {
+              ...((initialParams as {chat_template_kwargs?: object})
+                .chat_template_kwargs ?? {}),
+              enable_thinking: false,
+            },
+          } as Partial<ApiCompletionParams>)
+        : {};
       const turnParams: ApiCompletionParams = isForcedFinal
         ? {
             ...initialParams,
             messages,
             tools: undefined,
-            ...(thinkingOff
-              ? ({
-                  enable_thinking: false,
-                  chat_template_kwargs: {
-                    ...((initialParams as {chat_template_kwargs?: object})
-                      .chat_template_kwargs ?? {}),
-                    enable_thinking: false,
-                  },
-                } as Partial<ApiCompletionParams>)
-              : {}),
+            ...quiet,
           }
         : {
             ...initialParams,
             messages,
             tools: offeredTools as ApiCompletionParams['tools'],
+            ...quiet,
+            // ANTICHAT: a call can be required at the start ("make a PDF
+            // of…"); once one worked the model has to be free to answer.
+            ...((turn > 2 || worked) &&
+            (initialParams as {tool_choice?: string}).tool_choice === 'required'
+              ? ({tool_choice: 'auto'} as Partial<ApiCompletionParams>)
+              : {}),
+            ...(mustCall && !worked
+              ? ({tool_choice: 'required'} as Partial<ApiCompletionParams>)
+              : {}),
           };
 
       // Track engine failure separately so we can fully await the
@@ -374,16 +406,27 @@ export async function* runAgent(
           // llama.rn's stopCompletion is non-blocking — native can keep
           // firing this callback for seconds after Stop. Drop the chunk
           // so the consumer pipeline doesn't churn during wind-down.
-          if (signal?.aborted || cut) {
+          if (signal?.aborted || cut || ended) {
             return;
           }
           const delta = projectStreamChunk(data);
+          const writing = watchCall && delta.toolCalls?.[0]?.function;
+          if (writing && ++watchedDeltas % 12 === 0) {
+            ended = watchCall(
+              writing,
+              watchedDeltas,
+              (messages ?? []).slice(initialParams.messages?.length ?? 0),
+            );
+            if (ended) {
+              stopEngine();
+            }
+          }
           if (watchStep && (delta.content || delta.reasoningContent)) {
-            reasoningText += delta.reasoningContent ?? '';
+            reasoningText = grown(reasoningText, delta.reasoningContent);
             watchedDeltas += 1;
             if (watchedDeltas % 24 === 0) {
               cut = watchStep({
-                content: accumulatedText + (delta.content ?? ''),
+                content: grown(accumulatedText, delta.content),
                 reasoning: reasoningText,
               });
               if (cut) {
@@ -409,7 +452,7 @@ export async function* runAgent(
               toolCallTokenCount += 1;
             }
             if (delta.content) {
-              accumulatedText += delta.content;
+              accumulatedText = grown(accumulatedText, delta.content);
               // Forced final has no tools, so a marker-shaped string in the
               // answer must not flip the UI into tool-call mode.
               if (
@@ -467,6 +510,9 @@ export async function* runAgent(
       // Forced final is text-only; ignore any tool_calls a confused model emits.
       let rawToolCalls: NonNullable<CompletionResult['tool_calls']> =
         isForcedFinal ? [] : (finishedResult?.tool_calls ?? []);
+      if (ended && !isForcedFinal) {
+        rawToolCalls = [{id: '', type: 'function', function: ended}];
+      }
       // ANTICHAT: no parsed call, but the text holds one (e.g. Gemma's
       // `call:get_weather{…}` with its special tokens stripped). Run it like
       // a real call and take the markup off the visible text.
@@ -488,6 +534,22 @@ export async function* runAgent(
           stepContent = parsed.text;
           yield {type: 'token', delta: {content: stepContent}};
         }
+      }
+      if (
+        !cut &&
+        !worked &&
+        !isForcedFinal &&
+        retries < 2 &&
+        !signal?.aborted &&
+        rawToolCalls.length === 0 &&
+        watchStep?.({
+          content: stepContent,
+          reasoning: reasoningText,
+          done: true,
+        }) === 'call'
+      ) {
+        // ANTICHAT: "I can add that." and no call: ask for the call itself.
+        cut = 'call';
       }
       const callsWithoutMetrics =
         rawToolCalls.length === 0
@@ -517,8 +579,28 @@ export async function* runAgent(
         if (cut === 'stop' || isForcedFinal || signal?.aborted) {
           break;
         }
-        forceFinal = true;
+        if (cut === 'call') {
+          if (worked || retries >= 2) {
+            break;
+          }
+          thinkingOff = true;
+          retries += 1;
+          mustCall = true;
+          yield {type: 'token', delta: {content: ''}};
+          continue;
+        }
         thinkingOff = true;
+        if (
+          (initialParams as {tool_choice?: string}).tool_choice ===
+            'required' &&
+          !worked &&
+          retries < 2
+        ) {
+          // The order still needs its tool: the same step again, with it.
+          retries += 1;
+          continue;
+        }
+        forceFinal = true;
         turn += 1;
         continue;
       }
@@ -590,6 +672,17 @@ export async function* runAgent(
 
       if (signal?.aborted) {
         break;
+      }
+
+      // Looking for a tool is not the work that was ordered.
+      worked ||= outcomes.some(
+        outcome =>
+          outcome.result.type !== 'error' &&
+          outcome.toolName !== 'search_tools',
+      );
+      if (isStuck?.(outcomes)) {
+        // ANTICHAT: the same refused call again and again: answer now.
+        forceFinal = true;
       }
 
       // ANTICHAT: a card for the user (connect an app) answers the turn.

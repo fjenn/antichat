@@ -78,6 +78,11 @@ const LABELS: Record<string, string> = {
   set_timer: 'Setting a timer',
   weather: 'Checking the weather',
   image_search: 'Looking for images',
+  create_file: 'Making the file',
+  edit_file: 'Changing the file',
+  pdf_action: 'Working on the PDF',
+  search_files: 'Looking in the files',
+  sql_query: 'Working out the numbers',
 };
 
 export function toolLabel(name: string): string {

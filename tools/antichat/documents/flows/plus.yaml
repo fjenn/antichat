@@ -1,0 +1,5 @@
+appId: ${APP}
+---
+- tapOn:
+    id: "composer-add"
+- waitForAnimationToEnd

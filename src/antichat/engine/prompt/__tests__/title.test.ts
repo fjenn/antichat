@@ -235,7 +235,9 @@ describe('generateTitle', () => {
       role: 'assistant',
       content: 'Here is a plan.',
     });
-    expect(messages[3].content).toBe(TITLE_INLINE_INSTRUCTION);
+    expect(messages[3].content).toBe(
+      `${TITLE_INLINE_INSTRUCTION} Write it in English.`,
+    );
   });
 });
 
@@ -272,5 +274,61 @@ describe('titleFitsConversation', () => {
     expect(titleFitsConversation('日本の首都', 'What is the capital?')).toBe(
       true,
     );
+  });
+});
+
+describe('titles follow the chat language, not the phone', () => {
+  // Owner's iPhone (system language Spanish), English messages.
+  const sleep =
+    'Mean Excel file that, uh, basically, uh, keeps track of my sleep';
+  const news = 'Can find news of today';
+  const site = 'Make me a simple HTML website for my bakery, please';
+
+  it('rejects a Spanish title for an English message', () => {
+    expect(titleMatchesLanguage('Registro de sueño Excel', sleep)).toBe(false);
+    expect(titleMatchesLanguage('Noticias y Documentos', news)).toBe(false);
+    expect(titleMatchesLanguage('Creación de sitio web HTML', site)).toBe(
+      false,
+    );
+    expect(titleMatchesLanguage('Excel Sleep Tracker', sleep)).toBe(true);
+    expect(titleMatchesLanguage("Today's News", news)).toBe(true);
+    // Words the chat used itself are fine.
+    expect(
+      titleMatchesLanguage(
+        'Café menu ideas',
+        'Write a menu for my café in the city',
+      ),
+    ).toBe(true);
+  });
+
+  it('names the language in both prompts when it is clear', () => {
+    const engine = createFakeEngine();
+    const standalone = buildTitleMessages({engine, userMessage: sleep});
+    expect(standalone[0].content).toBe(TITLE_SYSTEM_PROMPT);
+    expect(String(standalone[1].content)).toMatch(/Title in English:$/);
+    const inline = buildTitleMessages({
+      engine,
+      userMessage: 'Quiero una hoja de cálculo para mi sueño',
+      chatMessages: [{role: 'user', content: 'x'}],
+    });
+    expect(inline[inline.length - 1].content).toBe(
+      `${TITLE_INLINE_INSTRUCTION} Write it in Spanish.`,
+    );
+    // Unclear: the plain instruction.
+    expect(
+      buildTitleMessages({
+        engine,
+        userMessage: 'Lisbon?',
+        chatMessages: [{role: 'user', content: 'x'}],
+      })[1].content,
+    ).toBe(TITLE_INLINE_INSTRUCTION);
+  });
+
+  it('falls back to the user words when the model titles in Spanish', async () => {
+    const engine = createFakeEngine();
+    engine.titleFor = () => 'Registro de sueño Excel';
+    const result = await generateTitle({engine, userMessage: sleep});
+    expect(result.generated).toBe(false);
+    expect(result.title.startsWith('Mean Excel file')).toBe(true);
   });
 });

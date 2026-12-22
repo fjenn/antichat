@@ -386,6 +386,8 @@
       "online2Hint": "Only when you ask for it. The search words go to a search service.",
       "online3": "Connected apps",
       "online3Hint": "Only apps you connect yourself, and only while a chat uses them.",
+    "online4": "A count of active phones",
+    "online4Hint": "When the app opens: a random number made on this phone, the app version and iPhone or Android. Never what you write, no account, no location.",
       "neverTitle": "Never",
       "never1": "No account and no sign-in",
       "never2": "No ads and no tracking",

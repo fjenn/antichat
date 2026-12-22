@@ -30,7 +30,7 @@ import type {
   VoicePort,
   VoiceSettings,
 } from '../engine/voice/port';
-import {listeningLocale} from '../engine/voice/stt/language';
+import {languageOfTexts, listeningLocale} from '../engine/voice/stt/language';
 import {whisperTierFor} from '../engine/voice/stt/select';
 import type {AsrTier} from '../../services/asr';
 import {voiceError} from '../engine/voice/types';
@@ -38,6 +38,8 @@ import {asVoicePort} from '../ui/voice/port';
 import {dictationInstall} from './dictationSetup';
 
 const STORAGE_KEY = 'antichat.voice.v1';
+/** The language the user last spoke or typed in ("en"), for 'auto'. */
+const LANGUAGE_KEY = 'antichat.voice.lastLanguage';
 
 interface StoredVoice {
   voiceId: string | null;
@@ -53,6 +55,7 @@ async function readyApple(
   apple: AppleTranscriptionModule | undefined,
   setting: string,
   locales: readonly string[],
+  detected?: string,
 ): Promise<AppleTranscriptionModule | null> {
   if (!apple) {
     return null;
@@ -64,7 +67,7 @@ async function readyApple(
   try {
     const supported = (await apple.getModelInfo('en')).supportedLocales ?? [];
     const locale = listeningLocale(
-      {setting, deviceLocales: locales},
+      {setting, deviceLocales: locales, detected},
       supported,
     );
     if (!locale) {
@@ -104,6 +107,28 @@ function deviceLocales(): string[] {
   }
 }
 
+/** The user's own messages in the open chat, newest first. */
+function recentUserTexts(): string[] {
+  try {
+    const {chatSessionStore} =
+      require('../../store') as typeof import('../../store');
+    const {userId} =
+      require('../../utils/chat') as typeof import('../../utils/chat');
+    const texts: string[] = [];
+    for (const message of chatSessionStore.currentSessionMessages) {
+      if (message.type === 'text' && message.author?.id === userId) {
+        texts.push(message.text);
+        if (texts.length >= 5) {
+          break;
+        }
+      }
+    }
+    return texts;
+  } catch {
+    return [];
+  }
+}
+
 function deviceClass(): 'A' | 'B' | 'C' | 'D' | 'E' {
   try {
     const {sharedModelRuntime} = require('./model');
@@ -113,7 +138,9 @@ function deviceClass(): 'A' | 'B' | 'C' | 'D' | 'E' {
   }
 }
 
-export function createLazyVoicePort(): LazyVoicePort {
+export function createLazyVoicePort(
+  userTexts: () => readonly string[] = recentUserTexts,
+): LazyVoicePort {
   const neutral = asVoicePort(new FakeVoice());
   const listeners = new Set<() => void>();
   let inner: VoiceEngine | null = null;
@@ -139,6 +166,31 @@ export function createLazyVoicePort(): LazyVoicePort {
       emit();
     })
     .catch(() => {});
+  // The language the user last spoke or typed in. Apple's recogniser cannot
+  // detect languages: without this a Spanish phone hears English as Spanish.
+  let lastLanguage: string | undefined;
+  const languageLoaded = Promise.resolve()
+    .then(() => AsyncStorage.getItem(LANGUAGE_KEY))
+    .then(raw => {
+      lastLanguage ??= raw ?? undefined;
+    })
+    .catch(() => {});
+  const remember = (language: string | undefined) => {
+    if (!language || language === lastLanguage) {
+      return;
+    }
+    lastLanguage = language;
+    Promise.resolve()
+      .then(() => AsyncStorage.setItem(LANGUAGE_KEY, language))
+      .catch(() => {});
+  };
+  /** The open chat's own words first, else what the user used last. */
+  const languageHint = (): string | undefined => {
+    try {
+      remember(languageOfTexts(userTexts()));
+    } catch {}
+    return lastLanguage;
+  };
   const save = (next: StoredVoice) => {
     stored = next;
     Promise.resolve()
@@ -195,6 +247,7 @@ export function createLazyVoicePort(): LazyVoicePort {
       } as never,
       deviceClass: phoneClass as never,
       deviceLocales: locales,
+      languageHint,
       appleTranscription: apple ?? undefined,
       // Apple's recogniser failed mid-dictation: Whisper takes over.
       ensureWhisper: tier => ensureWhisper(tier, false),
@@ -212,13 +265,14 @@ export function createLazyVoicePort(): LazyVoicePort {
 
   const build = (): Promise<VoiceEngine> => {
     building ??= (async () => {
-      await loaded;
+      await Promise.all([loaded, languageLoaded]);
       const locales = deviceLocales();
       const phoneClass = deviceClass();
       const apple = await readyApple(
         loadAppleTranscription(),
         stored.settings.language,
         locales,
+        languageHint(),
       );
       let engine: VoiceEngine;
       try {
@@ -303,7 +357,10 @@ export function createLazyVoicePort(): LazyVoicePort {
     },
     async finishDictation() {
       try {
-        return inner ? await inner.finishDictation() : '';
+        const text = inner ? await inner.finishDictation() : '';
+        // What was just said decides the next dictation's language.
+        remember(languageOfTexts([text]));
+        return text;
       } catch (error) {
         set({status: 'failed', error: voiceError('failed', error)});
         return '';

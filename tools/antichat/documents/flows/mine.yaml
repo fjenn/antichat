@@ -1,0 +1,6 @@
+appId: ${APP}
+---
+- tapOn:
+    text: "On My iPhone"
+    optional: true
+- waitForAnimationToEnd

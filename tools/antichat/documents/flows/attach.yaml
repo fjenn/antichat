@@ -1,0 +1,44 @@
+appId: ${APP}
+---
+- tapOn:
+    id: "composer-add"
+- waitForAnimationToEnd
+- tapOn:
+    id: "attach-files?"
+- waitForAnimationToEnd
+# The picker of the phone takes a moment.
+- extendedWaitUntil:
+    visible: "Browse"
+    timeout: 20000
+- runFlow:
+    when:
+      notVisible: "On My iPhone"
+    commands:
+      - tapOn: "Browse"
+      - waitForAnimationToEnd
+# The first tap can fall in the opening animation.
+- runFlow:
+    when:
+      visible: "No Recents"
+    commands:
+      - tapOn: "Browse"
+      - waitForAnimationToEnd
+# The tab bar covers the last row.
+- runFlow:
+    when:
+      true: ${NAME >= 'p'}
+    commands:
+      - waitForAnimationToEnd
+      - swipe:
+          start: "50%,75%"
+          end: "50%,12%"
+          duration: 400
+- waitForAnimationToEnd
+- tapOn: "${NAME}.*"
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- waitForAnimationToEnd

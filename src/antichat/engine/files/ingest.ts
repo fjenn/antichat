@@ -24,7 +24,13 @@ import {
   type ExtractedDocument,
   type ExtractedPage,
 } from './extract';
-import type {FileData, FileMode, FileRow, FilesStore} from './FilesStore';
+import type {
+  FileData,
+  FileMode,
+  FileRow,
+  FilesStore,
+  MadeFile,
+} from './FilesStore';
 import {limit, type FileBudget, type FileLimit} from './limits';
 import type {FileIo} from './native';
 import {getAudioTranscriber, transcriptPages} from './transcription';
@@ -37,6 +43,7 @@ export interface IngestInput {
   sizeBytes?: number | null;
   sessionId: string | null;
   projectId?: string | null;
+  made?: MadeFile;
 }
 
 export interface IngestDeps {
@@ -173,6 +180,16 @@ export async function ingestFile(
   await store.insert({...input, size, kind});
 
   const fail = async (blocked: FileLimit, detail?: string) => {
+    if (input.made) {
+      // The file itself is fine (it was just written); it only has no text
+      // to read, like a PDF made of pictures.
+      await store.finish(input.id, {
+        status: 'ready',
+        mode: 'inline',
+        data: {pages: [], changes: input.made.changes},
+      });
+      return {file: (await store.get(input.id))!, timings};
+    }
     await store.finish(input.id, {
       status: 'failed',
       data: {limits: [...limits, blocked], error: detail},
@@ -192,13 +209,16 @@ export async function ingestFile(
     const existing = (await store.list(input.sessionId)).filter(
       file => file.id !== input.id && file.status !== 'failed',
     );
-    if (existing.length >= budget.maxFilesPerChat) {
+    if (!input.made && existing.length >= budget.maxFilesPerChat) {
       throw new Blocked(
         limit('chat_file_limit', 'blocked', {max: budget.maxFilesPerChat}),
       );
     }
 
-    const data: FileData = {limits};
+    const data: FileData = {
+      limits,
+      ...(input.made ? {changes: input.made.changes} : {}),
+    };
     let doc: ExtractedDocument;
     let mode: FileMode | null = null;
 

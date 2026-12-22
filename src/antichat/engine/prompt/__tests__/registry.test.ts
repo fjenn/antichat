@@ -8,6 +8,7 @@ import {
   prepareRequest,
   registerRequestProvider,
   unregisterRequestProvider,
+  withoutTurnContext,
 } from '../registry';
 import type {ChatMessage, ToolDefinition} from '../types';
 
@@ -310,4 +311,13 @@ describe('prepareRequest', () => {
       ),
     ).toBe('One');
   });
+});
+
+it('takes the notes off a message again', () => {
+  const [sent] = appendTurnContext(
+    [{role: 'user', content: 'Remove page 2'}] as never,
+    ['You have the text of a.pdf above', 'Excerpts:\n\n[a.pdf, page 1]\nText'],
+  );
+  expect(withoutTurnContext(sent.content as string)).toBe('Remove page 2');
+  expect(withoutTurnContext('Just this [note]')).toBe('Just this [note]');
 });

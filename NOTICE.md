@@ -21,6 +21,7 @@ and lives in [src/antichat/ui/settings/about/licences.json](src/antichat/ui/sett
 | Package | Version | Licence |
 |---|---|---|
 | [@callstack/liquid-glass](https://github.com/callstack/liquid-glass#readme) | 0.8.2 | MIT |
+| [@cantoo/pdf-lib](https://pdf-lib.js.org) | 2.11.1 | MIT |
 | [@dr.pogodin/react-native-fs](https://dr.pogodin.studio/docs/react-native-file-system) | 2.36.0 | MIT |
 | [@flyerhq/react-native-link-preview](https://github.com/flyerhq/react-native-link-preview#readme) | 1.6.0 | MIT |
 | [@fugood/react-native-audio-pcm-stream](https://github.com/mybigday/react-native-audio-pcm-stream) | 1.1.4 | MIT |
@@ -40,6 +41,7 @@ and lives in [src/antichat/ui/settings/about/licences.json](src/antichat/ui/sett
 | [@react-native-community/netinfo](https://github.com/react-native-netinfo/react-native-netinfo#readme) | 12.0.1 | MIT |
 | [@react-native-community/slider](https://github.com/callstack/react-native-slider#readme) | 5.0.1 | MIT |
 | [@react-native-documents/picker](https://github.com/react-native-documents/document-picker#readme) | 11.0.4 | MIT |
+| [@react-native-documents/viewer](https://github.com/react-native-documents/document-picker#readme) | 3.0.1 | MIT |
 | [@react-native-firebase/app](https://github.com/invertase/react-native-firebase/tree/main/packages/app) | 23.5.0 | Apache-2.0 |
 | [@react-native-firebase/app-check](https://github.com/invertase/react-native-firebase/tree/main/packages/app-check) | 23.5.0 | Apache-2.0 |
 | [@react-native-google-signin/google-signin](https://github.com/react-native-google-signin/google-signin#readme) | 16.0.0 | MIT |
@@ -51,17 +53,23 @@ and lives in [src/antichat/ui/settings/about/licences.json](src/antichat/ui/sett
 | [@react-navigation/stack](https://reactnavigation.org/docs/stack-navigator/) | 7.12.1 | MIT |
 | [@sbaiahmed1/react-native-blur](https://github.com/sbaiahmed1/react-native-blur#readme) | 6.0.3 | MIT |
 | [@supabase/supabase-js](https://github.com/supabase/supabase-js/tree/master/packages/core/supabase-js) | 2.75.1 | MIT |
+| [@xmldom/xmldom](https://github.com/xmldom/xmldom) | 0.9.12 | MIT |
 | [axios](https://axios-http.com) | 1.12.2 | MIT |
 | [buffer](https://github.com/feross/buffer) | 5.7.1 | MIT |
 | [buffer](https://github.com/feross/buffer) | 6.0.3 | MIT |
 | [chat-formatter](https://github.com/a-ghorbani/chat-formatter) | 0.3.4 | MIT |
 | [date-fns](https://github.com/date-fns/date-fns) | 4.1.0 | MIT |
 | [dayjs](https://day.js.org) | 1.11.18 | MIT |
+| [docx](https://docx.js.org) | 9.18.0 | MIT |
 | [expr-eval](https://github.com/silentmatt/expr-eval#readme) | 2.0.2 | MIT |
+| [fast-formula-parser](https://github.com/LesterLyu/fast-formula-parser) | 1.0.19 | MIT |
 | [fflate](https://101arrowz.github.io/fflate) | 0.8.3 | MIT |
+| [fflate](https://101arrowz.github.io/fflate) | 0.8.4 | MIT |
+| [html-entities](https://github.com/mdevils/html-entities) | 2.6.0 | MIT |
 | [jsonrepair](https://github.com/josdejong/jsonrepair) | 3.15.0 | ISC |
 | [llama.rn](https://github.com/mybigday/llama.rn#readme) | 0.13.0-rc.11 | MIT |
 | [lucide-react-native](https://lucide.dev) | 1.79.0 | ISC |
+| [marked](https://marked.js.org) | 18.4.2 | MIT |
 | [minisearch](https://lucaong.github.io/minisearch/) | 7.2.0 | MIT |
 | [mobx](https://mobx.js.org/) | 6.15.0 | MIT |
 | [mobx-persist-store](https://github.com/quarrant/mobx-persist-store#readme) | 1.1.8 | MIT |
@@ -69,6 +77,7 @@ and lives in [src/antichat/ui/settings/about/licences.json](src/antichat/ui/sett
 | [mustache](https://github.com/janl/mustache.js) | 4.2.0 | MIT |
 | [onnxruntime-react-native](https://github.com/microsoft/onnxruntime/blob/main/js/react_native/README.md) | 1.24.3 | MIT |
 | [pinyin-pro](https://pinyin-pro.cn) | 3.28.1 | MIT |
+| [pptxgenjs](https://gitbrent.github.io/PptxGenJS/) | 4.0.1 | MIT |
 | [prop-types](https://facebook.github.io/react/) | 15.8.1 | MIT |
 | [react](https://react.dev/) | 19.2.3 | MIT |
 | [react-hook-form](https://react-hook-form.com) | 7.65.0 | MIT |

@@ -5,7 +5,9 @@
 import {VectorStore} from '../memory/embeddings/vectorStore';
 import type {Db, SqlValue} from '../store/driver';
 import type {Chunk} from './chunk';
+import {countable} from './extract/csv';
 import type {DocumentKind, ExtractedTable, PageLabel} from './extract/types';
+import type {PdfField} from '../documents/pdf';
 import type {FileLimit} from './limits';
 
 export type FileMode =
@@ -29,6 +31,10 @@ export interface FileData {
   error?: string;
   width?: number;
   height?: number;
+  /** What this version changed, one line each. */
+  changes?: string[];
+  /** Fields of a PDF form. */
+  fields?: PdfField[];
 }
 
 export interface FileRow {
@@ -47,6 +53,11 @@ export interface FileRow {
   tokenCount: number | null;
   data: FileData;
   createdAt: number;
+  /** The assistant made this file or this version of it. */
+  made: boolean;
+  /** Id of the file's first version (its own id when it is the first). */
+  rootId: string;
+  version: number;
 }
 
 export interface ChunkRow {
@@ -69,8 +80,19 @@ export interface TableRow {
   rowCount: number;
 }
 
+/** A file the assistant wrote: where it stands among its versions. */
+export interface MadeFile {
+  /** First version of the file this one replaces; none for a new file. */
+  rootId?: string;
+  version: number;
+  changes: string[];
+}
+
 /** A draft that no chat owns yet (the composer of a new chat). */
 export const DRAFT_SESSION = '';
+
+/** `message_id` of a file that was sent (the message's own id is not needed). */
+const SENT = 'sent';
 
 const toFile = (row: Record<string, any>): FileRow => ({
   id: row.id,
@@ -88,7 +110,22 @@ const toFile = (row: Record<string, any>): FileRow => ({
   tokenCount: row.token_count ?? null,
   data: row.data ? JSON.parse(row.data) : {},
   createdAt: row.created_at,
+  made: row.origin === 'made',
+  rootId: row.root_id ?? row.id,
+  version: row.version ?? 1,
 });
+
+/** Only the newest version of every file, in the order the files came. */
+export function newestVersions(files: FileRow[]): FileRow[] {
+  const newest = new Map<string, FileRow>();
+  for (const file of files) {
+    const known = newest.get(file.rootId);
+    if (!known || file.version > known.version) {
+      newest.set(file.rootId, file);
+    }
+  }
+  return files.filter(file => newest.get(file.rootId) === file);
+}
 
 const toChunk = (row: Record<string, any>): ChunkRow => ({
   id: row.id,
@@ -129,11 +166,12 @@ export class FilesStore {
     size?: number | null;
     uri: string;
     kind: DocumentKind;
+    made?: MadeFile;
   }): Promise<void> {
     await this.db.run(
       `INSERT INTO files (id, project_id, session_id, name, mime_type, size,
-          uri, status, kind, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'processing', ?, ?)`,
+          uri, status, kind, created_at, origin, root_id, version, message_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'processing', ?, ?, ?, ?, ?, ?)`,
       [
         file.id,
         file.projectId ?? null,
@@ -144,6 +182,11 @@ export class FilesStore {
         file.uri,
         file.kind,
         this.now(),
+        file.made ? 'made' : null,
+        file.made?.rootId ?? null,
+        file.made?.version ?? null,
+        // Never a draft: it belongs to the chat from the start.
+        file.made ? SENT : null,
       ],
     );
   }
@@ -204,16 +247,66 @@ export class FilesStore {
     return rows.map(toFile);
   }
 
-  /** The new chat's drafts become files of the chat that was just created. */
+  /**
+   * Files sent with the first message of a new chat become that chat's. What
+   * still sits in the new chat's composer stays there.
+   */
   async adoptDrafts(sessionId: string): Promise<number> {
-    const drafts = await this.list(null);
+    const drafts = (await this.list(null)).filter(file => file.messageId);
     if (drafts.length > 0) {
       await this.db.run(
-        'UPDATE files SET session_id = ? WHERE session_id = ?',
+        'UPDATE files SET session_id = ? WHERE session_id = ? AND message_id IS NOT NULL',
         [sessionId, DRAFT_SESSION],
       );
     }
     return drafts.length;
+  }
+
+  /** These files went out with a message. */
+  async markFilesSent(ids: string[]): Promise<void> {
+    for (const id of ids) {
+      await this.db.run(
+        'UPDATE files SET message_id = ? WHERE id = ? AND message_id IS NULL',
+        [SENT, id],
+      );
+    }
+  }
+
+  /** The answer these files were made in: its message shows their cards. */
+  async attachTo(messageId: string, ids: string[]): Promise<void> {
+    for (const id of ids) {
+      await this.db.run('UPDATE files SET message_id = ? WHERE id = ?', [
+        messageId,
+        id,
+      ]);
+    }
+  }
+
+  /** Every file the assistant made that an answer shows, oldest first. */
+  async made(): Promise<FileRow[]> {
+    const rows = await this.db.all(
+      `SELECT * FROM files WHERE origin = 'made' AND message_id <> ?
+       ORDER BY created_at, version`,
+      [SENT],
+    );
+    return rows.map(toFile);
+  }
+
+  /** All versions of a file, oldest first. */
+  async versions(rootId: string): Promise<FileRow[]> {
+    const rows = await this.db.all(
+      'SELECT * FROM files WHERE id = ? OR root_id = ? ORDER BY COALESCE(version, 1)',
+      [rootId, rootId],
+    );
+    return rows.map(toFile);
+  }
+
+  /** Drafts of a composer that no longer exists (the app was closed). */
+  async abandoned(): Promise<string[]> {
+    const rows = await this.db.all<{id: string}>(
+      'SELECT id FROM files WHERE message_id IS NULL AND project_id IS NULL',
+    );
+    return rows.map(row => row.id);
   }
 
   /** Marks the chat's unsent files as sent with `messageId`. */
@@ -300,7 +393,10 @@ export class FilesStore {
   // ---------------------------------------------------------------- tables
 
   /** Copies a spreadsheet table into a table of its own for SQL questions. */
-  async importTable(fileId: string, table: ExtractedTable): Promise<TableRow> {
+  async importTable(fileId: string, whole: ExtractedTable): Promise<TableRow> {
+    const table = whole.truncatedRows
+      ? whole
+      : {...whole, rows: countable(whole.rows)};
     const taken = new Set(
       (await this.tables([fileId])).map(existing => existing.name),
     );

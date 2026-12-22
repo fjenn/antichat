@@ -16,7 +16,8 @@ const STOP = new Set(
   (
     'the a an and or of to in on for with is are was were be been it this that ' +
     'what which who whom whose when where why how does do did can could should ' +
-    'would about from at by as tell me please give show find document file pdf ' +
+    'would about from at by as many much get got have has any i my we our you your if there will ' +
+    'tell me please give show find document file pdf ' +
     'der die das und oder ist sind ein eine was wie wo wer el la los las y o es un una que'
   ).split(' '),
 );
@@ -36,13 +37,50 @@ export function keywordQuery(
       continue;
     }
     seen.add(word);
-    // Prefix match for longer words: "allowance" finds "allowances".
-    terms.push(word.length >= 5 ? `"${word}"*` : `"${word}"`);
+    // Prefix match for longer words: "allowance" finds "allowances", and
+    // "holidays" finds "holiday".
+    const stem = /^\p{L}{4,}[^s]s$/u.test(word) ? word.slice(0, -1) : word;
+    terms.push(stem.length >= 5 ? `"${stem}"*` : `"${stem}"`);
     if (terms.length >= maxTerms) {
       break;
     }
   }
   return terms.length ? terms.join(' OR ') : null;
+}
+
+/** "Summarise this", "what is it about": no single passage answers that. */
+const OVERVIEW =
+  /\b(summar|overview|outline|key (points|facts|takeaways)|main (points|ideas)|tl;?dr|gist|what('s| is) (this|it|the (document|file|report|pdf))( about)?|whole (document|file)|zusammenfass|samenvat|r[eé]sum|resumen|resumir|riassum|riepilog)/iu;
+
+export const asksForOverview = (text: string): boolean => OVERVIEW.test(text);
+
+/**
+ * Passages spread evenly over each file, the beginning included: what an
+ * overview is written from when the whole text does not fit.
+ */
+export async function spreadChunks(
+  store: FilesStore,
+  fileIds: string[],
+  maxChars: number,
+): Promise<RetrievedChunk[]> {
+  const out: RetrievedChunk[] = [];
+  for (const fileId of fileIds) {
+    const chunks = await store.chunks(fileId);
+    if (chunks.length === 0) {
+      continue;
+    }
+    const size =
+      chunks.reduce((sum, chunk) => sum + chunk.text.length, 0) / chunks.length;
+    const count = Math.max(
+      1,
+      Math.min(chunks.length, Math.floor(maxChars / fileIds.length / size)),
+    );
+    const step = count > 1 ? (chunks.length - 1) / (count - 1) : 0;
+    for (let i = 0; i < count; i++) {
+      out.push({...chunks[Math.round(i * step)], score: 0, how: 'keyword'});
+    }
+  }
+  return out;
 }
 
 const RRF_K = 60;
@@ -58,6 +96,8 @@ export interface RetrieveOptions {
 export interface RetrieveResult {
   chunks: RetrievedChunk[];
   semantic: boolean;
+  /** Not one word of the question is in the files. */
+  unmentioned?: boolean;
 }
 
 export async function retrieveChunks(
@@ -77,9 +117,11 @@ export async function retrieveChunks(
   };
 
   const match = keywordQuery(query);
+  let unmentioned = false;
   if (match) {
     const hits = await store.keywordSearch(match, fileIds, pool);
     hits.forEach((hit, rank) => add(hit.id, rank, true));
+    unmentioned = hits.length === 0;
   }
 
   let semantic = false;
@@ -126,5 +168,5 @@ export async function retrieveChunks(
       break;
     }
   }
-  return {chunks: picked, semantic};
+  return {chunks: picked, semantic, unmentioned};
 }

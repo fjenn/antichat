@@ -48,8 +48,6 @@ export interface AntichatFilesPort extends FilesPort {
   ): Promise<{drafts: DraftAttachment[]; composerText: string}>;
   /** Fields for upstream's send: images for the vision model. */
   sendExtras(conversationId: string | null): Promise<{imageUris?: string[]}>;
-  /** The message went out: the tray is empty again. */
-  markSent(conversationId: string | null): void;
 }
 
 const kindOf = (file: FileRow): AttachmentRef['kind'] =>
@@ -71,6 +69,7 @@ function stateOf(file: FileRow): IngestState {
       code: blocked?.code === 'file_too_large' ? 'context_full' : 'unsupported',
       retryable: false,
       detail: blocked?.code ?? file.data.error,
+      ...(blocked?.params ? {params: blocked.params} : {}),
     };
     return {status: 'failed', error};
   }
@@ -356,6 +355,24 @@ export function createFilesPort(engine: FilesEngine): AntichatFilesPort {
     };
 
     markSent = (conversationId: string | null): void => {
+      const drafts = this.drafts(conversationId);
+      if (drafts.length === 0) {
+        return;
+      }
+      // Queued before the message's request is built, so a new chat finds
+      // its files (`adoptDrafts`).
+      engine.store
+        .markFilesSent(
+          drafts
+            .filter(draft => draft.state.status === 'ready')
+            .map(draft => draft.attachment.id),
+        )
+        .catch(() => undefined);
+      drafts
+        .filter(draft => draft.state.status === 'failed')
+        .forEach(draft => {
+          engine.remove(draft.attachment.id).catch(() => undefined);
+        });
       this.set(conversationId ?? NEW_CHAT, []);
     };
 

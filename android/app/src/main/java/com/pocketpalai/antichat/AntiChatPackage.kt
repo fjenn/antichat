@@ -9,18 +9,23 @@ import com.facebook.react.module.model.ReactModuleInfoProvider
 /** Registers AntiChat's own native modules (added in MainApplication.kt). */
 class AntiChatPackage : BaseReactPackage() {
   override fun getModule(name: String, reactContext: ReactApplicationContext): NativeModule? =
-      if (name == AntiChatNativeModule.NAME) AntiChatNativeModule(reactContext) else null
+      when (name) {
+        AntiChatNativeModule.NAME -> AntiChatNativeModule(reactContext)
+        PdfExtractorModule.NAME -> PdfExtractorModule(reactContext)
+        OcrModule.NAME -> OcrModule(reactContext)
+        else -> null
+      }
 
   override fun getReactModuleInfoProvider(): ReactModuleInfoProvider = ReactModuleInfoProvider {
-    mapOf(
-        AntiChatNativeModule.NAME to ReactModuleInfo(
-            AntiChatNativeModule.NAME,
-            AntiChatNativeModule.NAME,
-            false, // canOverrideExistingModule
-            false, // needsEagerInit
-            false, // isCxxModule
-            false, // isTurboModule
-        )
-    )
+    listOf(AntiChatNativeModule.NAME, PdfExtractorModule.NAME, OcrModule.NAME).associateWith {
+      ReactModuleInfo(
+          it,
+          it,
+          false, // canOverrideExistingModule
+          false, // needsEagerInit
+          false, // isCxxModule
+          false, // isTurboModule
+      )
+    }
   }
 }

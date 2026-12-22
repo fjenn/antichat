@@ -10,6 +10,7 @@
  *  - The newest user message is cut only as a last resort, when it alone does
  *    not fit the window.
  */
+import {fileWasShortened} from '../files/visible';
 import type {ChatMessage} from '../prompt/types';
 import type {TokenCounter} from './tokenCounter';
 
@@ -72,6 +73,67 @@ export async function truncateMiddle(
   return text.slice(0, head).trimEnd() + MIDDLE_MARKER;
 }
 
+/**
+ * A user message: the words the user typed outlive what the app added to
+ * them (excerpts, reminders), which stands in brackets at the end.
+ */
+export async function truncateUserText(
+  text: string,
+  maxTokens: number,
+  counter: TokenCounter,
+): Promise<string> {
+  const added = text.endsWith(']') ? text.indexOf('\n\n[') : -1;
+  if (added <= 0 || text.length <= maxTokens) {
+    return truncateMiddle(text, maxTokens, counter);
+  }
+  if ((await counter.countText(text)) <= maxTokens) {
+    return text;
+  }
+  const words = await truncateMiddle(
+    text.slice(0, added),
+    Math.ceil(maxTokens * 0.7),
+    counter,
+  );
+  const left = maxTokens - (await counter.countText(words));
+  return left < 24
+    ? words
+    : words + (await truncateMiddle(text.slice(added), left, counter));
+}
+
+const FILE_TEXT = /(<file name="[^"\n]*"[^>\n]*>\n)([\s\S]*?)(\n<\/file>)/g;
+
+/**
+ * Takes `over` tokens out of the attached files' text in the system message,
+ * largest file first. Null when it holds no file text to take from.
+ */
+export async function shrinkFileText(
+  system: string,
+  over: number,
+  counter: TokenCounter,
+): Promise<string | null> {
+  const files = [...system.matchAll(FILE_TEXT)].filter(
+    match => match[2].length > 200,
+  );
+  if (!files.length) {
+    return null;
+  }
+  const largest = files.reduce((a, b) => (b[2].length > a[2].length ? b : a));
+  const tokens = await counter.countText(largest[2]);
+  const text = await truncateMiddle(
+    largest[2],
+    Math.max(40, tokens - over - 8),
+    counter,
+  );
+  if (text.length < largest[2].length) {
+    fileWasShortened(/name="([^"]*)"/.exec(largest[1])![1]);
+  }
+  return text.length < largest[2].length
+    ? system.slice(0, largest.index! + largest[1].length) +
+        text +
+        system.slice(largest.index! + largest[1].length + largest[2].length)
+    : null;
+}
+
 const mapText = async (
   message: ChatMessage,
   transform: (text: string) => Promise<string>,
@@ -124,7 +186,7 @@ export async function applyInsertionLimits(
     } else if (message.role === 'user') {
       out.push(
         await mapText(message, text =>
-          truncateMiddle(text, limits.attachmentTokens, counter),
+          truncateUserText(text, limits.attachmentTokens, counter),
         ),
       );
     } else {
@@ -140,5 +202,9 @@ export function shrinkMessage(
   maxTokens: number,
   counter: TokenCounter,
 ): Promise<ChatMessage> {
-  return mapText(message, text => truncateMiddle(text, maxTokens, counter));
+  return mapText(message, text =>
+    message.role === 'user'
+      ? truncateUserText(text, maxTokens, counter)
+      : truncateMiddle(text, maxTokens, counter),
+  );
 }

@@ -9,8 +9,9 @@ import {I18nManager} from 'react-native';
 import shell from './en.json';
 // M6's strings live in their own file so milestones do not collide in one.
 import m6 from './en.m6.json';
+import files from './en.files.json';
 
-const en = {...shell, ...m6};
+const en = {...shell, ...m6, ...files};
 
 export type Messages = typeof en;
 

@@ -1,0 +1,737 @@
+[
+ {
+  "eventType": "WAIT",
+  "delayTime": 6000
+ },
+ {
+  "eventType": "TAKE_SCREENSHOT",
+  "screenshotName": "welcome"
+ },
+ {
+  "eventType": "ADB_SHELL_COMMAND",
+  "delayTime": 2000,
+  "command": "chmod 755 /data/local/tmp/antichat-models && chmod 644 /data/local/tmp/antichat-models/*"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?get-started"
+   }
+  ],
+  "delayTime": 4000
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?pick-download"
+   }
+  ],
+  "delayTime": 4000,
+  "optional": true
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?extras-download"
+   }
+  ],
+  "delayTime": 5000,
+  "optional": true
+ },
+ {
+  "eventType": "TAKE_SCREENSHOT",
+  "screenshotName": "download"
+ },
+ {
+  "eventType": "WAIT",
+  "delayTime": 75000
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?wait-start"
+   }
+  ],
+  "delayTime": 5000,
+  "optional": true
+ },
+ {
+  "eventType": "WAIT",
+  "delayTime": 75000
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?wait-start"
+   }
+  ],
+  "delayTime": 5000,
+  "optional": true
+ },
+ {
+  "eventType": "WAIT",
+  "delayTime": 75000
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?wait-start"
+   }
+  ],
+  "delayTime": 5000,
+  "optional": true
+ },
+ {
+  "eventType": "WAIT",
+  "delayTime": 75000
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?wait-start"
+   }
+  ],
+  "delayTime": 5000,
+  "optional": true
+ },
+ {
+  "eventType": "WAIT",
+  "delayTime": 1000
+ },
+ {
+  "eventType": "TAKE_SCREENSHOT",
+  "screenshotName": "ready"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?composer-add"
+   }
+  ],
+  "delayTime": 2500
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?attach-files?"
+   }
+  ],
+  "delayTime": 4000
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "contentDescription": "Show roots"
+   }
+  ],
+  "delayTime": 2500,
+  "optional": true
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "textRegex": "Downloads"
+   }
+  ],
+  "delayTime": 3500,
+  "optional": true
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "contentDescription": "Search"
+   }
+  ],
+  "delayTime": 2500,
+  "optional": true
+ },
+ {
+  "eventType": "ADB_SHELL_COMMAND",
+  "delayTime": 4000,
+  "command": "input text cv.docx && input keyevent 66"
+ },
+ {
+  "eventType": "TAKE_SCREENSHOT",
+  "screenshotName": "picker-cv.docx"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "android:id/title",
+    "textRegex": "cv\\.docx"
+   }
+  ],
+  "delayTime": 5000,
+  "optional": true
+ },
+ {
+  "eventType": "TAKE_SCREENSHOT",
+  "screenshotName": "attached-cv.docx"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?composer-input"
+   }
+  ],
+  "delayTime": 1500
+ },
+ {
+  "eventType": "ADB_SHELL_COMMAND",
+  "delayTime": 2500,
+  "command": "input text Make%sthis%sshorter"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?composer-(send|primary)"
+   }
+  ],
+  "delayTime": 4000
+ },
+ {
+  "eventType": "TAKE_SCREENSHOT",
+  "screenshotName": "cv-shorter-working"
+ },
+ {
+  "eventType": "WAIT",
+  "delayTime": 90000
+ },
+ {
+  "eventType": "TAKE_SCREENSHOT",
+  "screenshotName": "cv-shorter"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?made-file-open"
+   }
+  ],
+  "delayTime": 6000,
+  "optional": true
+ },
+ {
+  "eventType": "TAKE_SCREENSHOT",
+  "screenshotName": "cv-opened"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?file-preview-close"
+   }
+  ],
+  "delayTime": 2500,
+  "optional": true
+ },
+ {
+  "eventType": "ADB_SHELL_COMMAND",
+  "delayTime": 3000,
+  "command": "am start -n ai.antichat.app.dev/com.pocketpal.MainActivity"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?composer-input"
+   }
+  ],
+  "delayTime": 1500
+ },
+ {
+  "eventType": "ADB_SHELL_COMMAND",
+  "delayTime": 2500,
+  "command": "input text Can%sI%shave%sthis%sas%sa%sPDF?"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?composer-(send|primary)"
+   }
+  ],
+  "delayTime": 4000
+ },
+ {
+  "eventType": "TAKE_SCREENSHOT",
+  "screenshotName": "cv-pdf-working"
+ },
+ {
+  "eventType": "WAIT",
+  "delayTime": 20000
+ },
+ {
+  "eventType": "TAKE_SCREENSHOT",
+  "screenshotName": "cv-pdf"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?new-chat"
+   }
+  ],
+  "delayTime": 3000,
+  "optional": true
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?composer-add"
+   }
+  ],
+  "delayTime": 2500
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?attach-files?"
+   }
+  ],
+  "delayTime": 4000
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "contentDescription": "Show roots"
+   }
+  ],
+  "delayTime": 2500,
+  "optional": true
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "textRegex": "Downloads"
+   }
+  ],
+  "delayTime": 3500,
+  "optional": true
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "contentDescription": "Search"
+   }
+  ],
+  "delayTime": 2500,
+  "optional": true
+ },
+ {
+  "eventType": "ADB_SHELL_COMMAND",
+  "delayTime": 4000,
+  "command": "input text expenses.csv && input keyevent 66"
+ },
+ {
+  "eventType": "TAKE_SCREENSHOT",
+  "screenshotName": "picker-expenses.csv"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "android:id/title",
+    "textRegex": "expenses\\.csv"
+   }
+  ],
+  "delayTime": 5000,
+  "optional": true
+ },
+ {
+  "eventType": "TAKE_SCREENSHOT",
+  "screenshotName": "attached-expenses.csv"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?composer-input"
+   }
+  ],
+  "delayTime": 1500
+ },
+ {
+  "eventType": "ADB_SHELL_COMMAND",
+  "delayTime": 2500,
+  "command": "input text What%sdid%sI%sspend%sin%stotal?"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?composer-(send|primary)"
+   }
+  ],
+  "delayTime": 4000
+ },
+ {
+  "eventType": "TAKE_SCREENSHOT",
+  "screenshotName": "expenses-working"
+ },
+ {
+  "eventType": "WAIT",
+  "delayTime": 70000
+ },
+ {
+  "eventType": "TAKE_SCREENSHOT",
+  "screenshotName": "expenses"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?new-chat"
+   }
+  ],
+  "delayTime": 3000,
+  "optional": true
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?composer-add"
+   }
+  ],
+  "delayTime": 2500
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?attach-files?"
+   }
+  ],
+  "delayTime": 4000
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "contentDescription": "Show roots"
+   }
+  ],
+  "delayTime": 2500,
+  "optional": true
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "textRegex": "Downloads"
+   }
+  ],
+  "delayTime": 3500,
+  "optional": true
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "contentDescription": "Search"
+   }
+  ],
+  "delayTime": 2500,
+  "optional": true
+ },
+ {
+  "eventType": "ADB_SHELL_COMMAND",
+  "delayTime": 4000,
+  "command": "input text receipt.png && input keyevent 66"
+ },
+ {
+  "eventType": "TAKE_SCREENSHOT",
+  "screenshotName": "picker-receipt.png"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "android:id/title",
+    "textRegex": "receipt\\.png"
+   }
+  ],
+  "delayTime": 5000,
+  "optional": true
+ },
+ {
+  "eventType": "TAKE_SCREENSHOT",
+  "screenshotName": "attached-receipt.png"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?composer-input"
+   }
+  ],
+  "delayTime": 1500
+ },
+ {
+  "eventType": "ADB_SHELL_COMMAND",
+  "delayTime": 2500,
+  "command": "input text Put%sthe%sitems%sin%san%sExcel%sfile"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?composer-(send|primary)"
+   }
+  ],
+  "delayTime": 4000
+ },
+ {
+  "eventType": "TAKE_SCREENSHOT",
+  "screenshotName": "receipt-working"
+ },
+ {
+  "eventType": "WAIT",
+  "delayTime": 100000
+ },
+ {
+  "eventType": "TAKE_SCREENSHOT",
+  "screenshotName": "receipt"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?made-file-open"
+   }
+  ],
+  "delayTime": 6000,
+  "optional": true
+ },
+ {
+  "eventType": "TAKE_SCREENSHOT",
+  "screenshotName": "receipt-opened"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?file-preview-close"
+   }
+  ],
+  "delayTime": 2500,
+  "optional": true
+ },
+ {
+  "eventType": "ADB_SHELL_COMMAND",
+  "delayTime": 3000,
+  "command": "am start -n ai.antichat.app.dev/com.pocketpal.MainActivity"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?new-chat"
+   }
+  ],
+  "delayTime": 3000,
+  "optional": true
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?composer-input"
+   }
+  ],
+  "delayTime": 1500
+ },
+ {
+  "eventType": "ADB_SHELL_COMMAND",
+  "delayTime": 2500,
+  "command": "input text Make%sa%sPowerPoint%sfrom%sthese%snotes:%slaunch%sis%s4%sMarch,%sbudget%s20k,%sAna%sdoes%sthe%swebsite"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?composer-(send|primary)"
+   }
+  ],
+  "delayTime": 4000
+ },
+ {
+  "eventType": "TAKE_SCREENSHOT",
+  "screenshotName": "slides-working"
+ },
+ {
+  "eventType": "WAIT",
+  "delayTime": 70000
+ },
+ {
+  "eventType": "TAKE_SCREENSHOT",
+  "screenshotName": "slides"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?made-file-open"
+   }
+  ],
+  "delayTime": 6000,
+  "optional": true
+ },
+ {
+  "eventType": "TAKE_SCREENSHOT",
+  "screenshotName": "slides-opened"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?file-preview-close"
+   }
+  ],
+  "delayTime": 2500,
+  "optional": true
+ },
+ {
+  "eventType": "ADB_SHELL_COMMAND",
+  "delayTime": 3000,
+  "command": "am start -n ai.antichat.app.dev/com.pocketpal.MainActivity"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?new-chat"
+   }
+  ],
+  "delayTime": 3000,
+  "optional": true
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?composer-add"
+   }
+  ],
+  "delayTime": 2500
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?attach-files?"
+   }
+  ],
+  "delayTime": 4000
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "contentDescription": "Show roots"
+   }
+  ],
+  "delayTime": 2500,
+  "optional": true
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "textRegex": "Downloads"
+   }
+  ],
+  "delayTime": 3500,
+  "optional": true
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "contentDescription": "Search"
+   }
+  ],
+  "delayTime": 2500,
+  "optional": true
+ },
+ {
+  "eventType": "ADB_SHELL_COMMAND",
+  "delayTime": 4000,
+  "command": "input text form.pdf && input keyevent 66"
+ },
+ {
+  "eventType": "TAKE_SCREENSHOT",
+  "screenshotName": "picker-form.pdf"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "android:id/title",
+    "textRegex": "form\\.pdf"
+   }
+  ],
+  "delayTime": 5000,
+  "optional": true
+ },
+ {
+  "eventType": "TAKE_SCREENSHOT",
+  "screenshotName": "attached-form.pdf"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?composer-input"
+   }
+  ],
+  "delayTime": 1500
+ },
+ {
+  "eventType": "ADB_SHELL_COMMAND",
+  "delayTime": 2500,
+  "command": "input text Fill%sthis%sin:%sAna%sLima,%sborn%s3%sMay%s1998,%sPorto"
+ },
+ {
+  "eventType": "VIEW_CLICKED",
+  "elementDescriptors": [
+   {
+    "resourceIdRegex": "(.*/)?composer-(send|primary)"
+   }
+  ],
+  "delayTime": 4000
+ },
+ {
+  "eventType": "TAKE_SCREENSHOT",
+  "screenshotName": "form-working"
+ },
+ {
+  "eventType": "WAIT",
+  "delayTime": 60000
+ },
+ {
+  "eventType": "TAKE_SCREENSHOT",
+  "screenshotName": "form"
+ }
+]

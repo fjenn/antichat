@@ -32,7 +32,15 @@ const MONTHS = [
 ];
 
 const LEAD_IN =
-  /^(?:(?:hey|hi|ok|okay|please|pls|can you|could you|would you|will you|i need you to|i want you to|i'd like you to|kannst du|könntest du|bitte|puedes|peux-tu|kun je)\s+)*(?:(?:please\s+)?(?:search (?:the web |the internet |online )?(?:for|up)|look up|google|find out|find me|find|check|tell me|show me|give me|let me know|do you know|i(?:'d| would) like to know|i want to know|i wonder|such(?:e)? (?:nach|mal nach)?|sag mir|zeig mir|busca|dime|cherche|dis-moi|zoek(?: op)?)\s+)?/i;
+  /^(?:(?:hey|hi|ok|okay|please|pls|can you|can(?= (?:find|search|look))|could you|would you|will you|i need you to|i want you to|i'd like you to|kannst du|könntest du|bitte|puedes|peux-tu|kun je)\s+)*(?:(?:please\s+)?(?:search (?:the web |the internet |online )?(?:for|up)|look up|google|find out|find me|find|check|tell me|show me|give me|let me know|do you know|i(?:'d| would) like to know|i want to know|i wonder|such(?:e)? (?:nach|mal nach)?|sag mir|zeig mir|busca|dime|cherche|dis-moi|zoek(?: op)?)\s+)?/i;
+
+/** "…and then put that in a Word document": what to do with it, not what to find. */
+const SAVE_IT =
+  /[,;]?\s*(?:and\s+)?(?:then\s+)?(?:put|putting|save|saving|make|making|write|writing|turn|turning|create|creating|export|exporting|add|adding)\s+(?:(?:it|that|them|this|those|everything|all)\s+|(?:an?|the)\s+(?:\p{L}+\s+)?(?:word|pdf|excel|powerpoint|docx|document|file|doc|presentation|slides|spreadsheet)\b).*$/iu;
+
+/** Dictated: "of please looking something up on the web, like the news". */
+const LOOKING_UP =
+  /^(?:\p{L}+\s+)?(?:please\s+)?(?:look(?:ing)?|search(?:ing)?|find(?:ing)?)\s+(?:something\s+)?(?:up\s+)?(?:(?:on|in)\s+(?:the\s+)?(?:web|internet|net)|online)?[,\s]*(?:like|such as|for|about)\s+/iu;
 
 const TRAILERS =
   /\s*(?:please|pls|thanks|thank you|thx|for me|right now\??|bitte|danke|por favor|gracias|s'il (?:te|vous) pla[iî]t|merci|alsjeblieft)[\s.!?]*$/i;
@@ -254,7 +262,15 @@ const contentWords = (text: string): string[] =>
 /** Lead-ins and politeness removed; the question itself is kept verbatim. */
 export function stripLeadIn(text: string): string {
   let out = text.replace(/\s+/g, ' ').trim();
-  out = out.replace(TRAILERS, '').replace(LEAD_IN, '').trim();
+  const kept = out.replace(SAVE_IT, '');
+  if (contentWords(kept).length >= 2) {
+    out = kept;
+  }
+  out = out
+    .replace(TRAILERS, '')
+    .replace(LOOKING_UP, '')
+    .replace(LEAD_IN, '')
+    .trim();
   // "whether", "if" left over from "tell me if …"
   out = out.replace(/^(?:if|whether|ob|si)\s+/i, '');
   return out.replace(/[\s?.!,;]+$/g, '').trim();

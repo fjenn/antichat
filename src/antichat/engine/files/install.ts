@@ -10,6 +10,7 @@ import {resolveSeamRuntime} from '../prompt/seam';
 import type {DeviceClass} from '../prompt/types';
 import type {ConversationStore} from '../store/ConversationStore';
 import type {Db} from '../store/driver';
+import {currentTurn} from '../tools/turnState';
 import {createFilesEngine, type FilesEngine} from './engine';
 import {createNativeFileIo, type FileIo} from './native';
 import {createFilesPort, type AntichatFilesPort} from './port';
@@ -50,7 +51,16 @@ export async function installFilesEngine(
     charsPerToken: () =>
       familyProfile(resolveSeamRuntime().family).charsPerToken,
     visionActive: () => !!modelStore.isMultimodalActive,
-    currentSessionId: () => chatSessionStore.activeSessionId,
+    // The chat the running answer belongs to, also when another is open.
+    currentSessionId: () =>
+      currentTurn()?.chatId ?? chatSessionStore.activeSessionId,
+    locale: () => {
+      try {
+        return Intl.DateTimeFormat().resolvedOptions().locale;
+      } catch {
+        return undefined;
+      }
+    },
   });
   engine.tools.forEach(tool => talentRegistry.register(tool));
   const removers = engine.providers.map(provider =>
@@ -68,6 +78,16 @@ export async function installFilesEngine(
     port: createFilesPort(engine),
     remove: () => removers.forEach(remove => remove()),
   };
+  // Files picked in a composer that was never sent: the app was closed.
+  const {store} = engine;
+  store
+    .abandoned()
+    .then(async ids => {
+      for (const id of ids) {
+        await engine.remove(id);
+      }
+    })
+    .catch(() => undefined);
   return installed;
 }
 

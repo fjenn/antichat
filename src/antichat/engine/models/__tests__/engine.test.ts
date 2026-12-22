@@ -1063,6 +1063,33 @@ describe('observation', () => {
     expect(engine.activeModelId).toBe(LFM);
   });
 
+  it('stands in with the model the app is tuned for, with room to work', async () => {
+    // Galaxy S24: 7.46 GB, 3.04 GB free. SmolLM3 3B fits too, but only with
+    // 2048 tokens.
+    const {engine, backend} = await start(android(7.46, 3.04), b => {
+      b.availableBytes = 3.04 * GB;
+    });
+    expect(engine.recommendedModelId).toBe(E2B);
+    await engine.getStarted();
+    await flush();
+    expect(engine.activeModelId).toBe(LFM);
+    expect(
+      (engine.stateOf(LFM) as {info: {contextSize: number}}).info.contextSize,
+    ).toBeGreaterThanOrEqual(4096);
+    expect(backend.log.join()).not.toMatch(/SmolLM/i);
+  });
+
+  it('stands in with the medium model where it fits', async () => {
+    // Galaxy S24 Ultra: 11.62 GB, 5.35 GB free. It got "Phi-4 mini reasoning".
+    const {engine} = await start(android(11.62, 5.35), b => {
+      b.availableBytes = 5.35 * GB;
+    });
+    expect(engine.recommendedModelId).toBe('gemma-4-e4b-qat');
+    await engine.getStarted();
+    await flush();
+    expect(engine.activeModelId).toBe(E2B);
+  });
+
   it('runs on Android with the OpenCL weights', async () => {
     setAndroidOpenCl(true);
     const {engine, backend} = await start(android(15, 6));

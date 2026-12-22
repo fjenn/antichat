@@ -1,0 +1,50 @@
+{"answer": 4238774.89, "files": ["budget-20k.xlsx"], "id": "sq-01", "kind": "number", "question": "What is the total amount spent on Rent across all transactions? Round to 2 decimal places."}
+{"answer": 4198006.05, "files": ["budget-20k.xlsx"], "id": "sq-02", "kind": "number", "question": "What is the total amount spent on Food across all transactions? Round to 2 decimal places."}
+{"answer": 4199553.57, "files": ["budget-20k.xlsx"], "id": "sq-03", "kind": "number", "question": "What is the total amount spent on Travel across all transactions? Round to 2 decimal places."}
+{"answer": 4058649.14, "files": ["budget-20k.xlsx"], "id": "sq-04", "kind": "number", "question": "What is the total amount spent on Software across all transactions? Round to 2 decimal places."}
+{"answer": 4066060.75, "files": ["budget-20k.xlsx"], "id": "sq-05", "kind": "number", "question": "What is the total amount spent on Marketing across all transactions? Round to 2 decimal places."}
+{"answer": 2468.78, "files": ["budget-20k.xlsx"], "id": "sq-06", "kind": "number", "question": "What is the average transaction amount in the North region? Round to 2 decimal places."}
+{"answer": 2526.55, "files": ["budget-20k.xlsx"], "id": "sq-07", "kind": "number", "question": "What is the average transaction amount in the South region? Round to 2 decimal places."}
+{"answer": 2511.86, "files": ["budget-20k.xlsx"], "id": "sq-08", "kind": "number", "question": "What is the average transaction amount in the East region? Round to 2 decimal places."}
+{"answer": 2503.67, "files": ["budget-20k.xlsx"], "id": "sq-09", "kind": "number", "question": "What is the average transaction amount in the West region? Round to 2 decimal places."}
+{"answer": 4947.0, "files": ["budget-20k.xlsx"], "id": "sq-10", "kind": "number", "question": "How many transactions are marked as reimbursed?"}
+{"answer": 5071.0, "files": ["budget-20k.xlsx"], "id": "sq-11", "kind": "number", "question": "How many transactions are there in the East region?"}
+{"answer": 4941.0, "files": ["budget-20k.xlsx"], "id": "sq-12", "kind": "number", "question": "How many transactions are there in the West region?"}
+{"answer": 16621.0, "files": ["budget-20k.xlsx"], "id": "sq-13", "kind": "number", "question": "What is the total quantity (qty) of all transactions dated in March 2025?"}
+{"answer": 16180.0, "files": ["budget-20k.xlsx"], "id": "sq-14", "kind": "number", "question": "What is the total quantity (qty) of all transactions dated in November 2025?"}
+{"answer": 16671.0, "files": ["budget-20k.xlsx"], "id": "sq-15", "kind": "number", "question": "What is the total quantity (qty) of all transactions dated in June 2026?"}
+{"answer": "Shipping", "files": ["budget-20k.xlsx"], "id": "sq-16", "kind": "text", "question": "Which category has the highest total transaction amount? Answer with the category name."}
+{"answer": "East", "files": ["budget-20k.xlsx"], "id": "sq-17", "kind": "text", "question": "Which region has the most transactions? Answer with the region name."}
+{"answer": "Repairs", "files": ["budget-20k.xlsx"], "id": "sq-18", "kind": "text", "question": "Which category has the lowest average transaction amount? Answer with the category name."}
+{"answer": 4999.83, "files": ["budget-20k.xlsx"], "id": "sq-19", "kind": "number", "question": "What is the largest single transaction amount? Round to 2 decimal places."}
+{"answer": 1.12, "files": ["budget-20k.xlsx"], "id": "sq-20", "kind": "number", "question": "What is the smallest transaction amount in the North region? Round to 2 decimal places."}
+{"answer": 5.4, "files": ["budget-20k.xlsx"], "id": "sq-21", "kind": "number", "question": "What is the smallest transaction amount in the South region? Round to 2 decimal places."}
+{"answer": 4025.0, "files": ["budget-20k.xlsx"], "id": "sq-22", "kind": "number", "question": "How many transactions have an amount greater than 4000?"}
+{"answer": 424.0, "files": ["budget-20k.xlsx"], "id": "sq-23", "kind": "number", "question": "How many transactions have an amount greater than 4900?"}
+{"answer": 1002201.87, "files": ["budget-20k.xlsx"], "id": "sq-24", "kind": "number", "question": "What is the total amount of Food transactions in the North region? Round to 2 decimal places."}
+{"answer": 982539.06, "files": ["budget-20k.xlsx"], "id": "sq-25", "kind": "number", "question": "What is the total amount of Travel transactions in the West region? Round to 2 decimal places."}
+{"answer": 1039755.62, "files": ["budget-20k.xlsx"], "id": "sq-26", "kind": "number", "question": "What is the total amount of Tools transactions in the East region? Round to 2 decimal places."}
+{"answer": 730.0, "files": ["budget-20k.xlsx"], "id": "sq-27", "kind": "number", "question": "How many distinct transaction dates are there in the Transactions sheet?"}
+{"answer": 12430664.04, "files": ["budget-20k.xlsx"], "id": "sq-28", "kind": "number", "question": "What is the total amount of reimbursed transactions? Round to 2 decimal places."}
+{"answer": 25331078.18, "files": ["budget-20k.xlsx"], "id": "sq-29", "kind": "number", "question": "What is the total amount of all transactions dated in 2025? Round to 2 decimal places."}
+{"answer": 20.5, "files": ["budget-20k.xlsx"], "id": "sq-30", "kind": "number", "question": "What is the average quantity (qty) per transaction? Round to 2 decimal places."}
+{"answer": "Rent", "files": ["budget-20k.xlsx"], "id": "sq-31", "kind": "text", "question": "Ranking categories by total amount from highest to lowest, which category is third? Answer with the category name."}
+{"answer": 721000.0, "files": ["budget-20k.xlsx"], "id": "sq-32", "kind": "number", "question": "In the Monthly sheet, what is the total planned amount for 2025?"}
+{"answer": 13.0, "files": ["budget-20k.xlsx"], "id": "sq-33", "kind": "number", "question": "In the Monthly sheet, in how many months was the actual amount higher than the planned amount?"}
+{"answer": 825000.0, "files": ["budget-20k.xlsx"], "id": "sq-34", "kind": "number", "question": "In the Monthly sheet, what is the sum of the actual amounts for 2026?"}
+{"answer": 60666.67, "files": ["budget-20k.xlsx"], "id": "sq-35", "kind": "number", "question": "In the Monthly sheet, what is the average planned amount per month? Round to 2 decimal places."}
+{"answer": 95000.0, "files": ["budget-20k.xlsx"], "id": "sq-36", "kind": "number", "question": "In the Monthly sheet, what is the largest actual amount in any month?"}
+{"answer": 50000.0, "files": ["budget-20k.xlsx"], "id": "sq-37", "kind": "number", "question": "In the Categories sheet, what is the budget for Insurance?"}
+{"answer": 27000.0, "files": ["budget-20k.xlsx"], "id": "sq-38", "kind": "number", "question": "In the Categories sheet, what is the budget for Training?"}
+{"answer": "Loom Meadow", "files": ["budget-20k.xlsx"], "id": "sq-39", "kind": "text", "question": "In the Categories sheet, who is the owner of the Rent category? Answer with the name only."}
+{"answer": "Lantern Granary", "files": ["budget-20k.xlsx"], "id": "sq-40", "kind": "text", "question": "In the Categories sheet, who is the owner of the Utilities category? Answer with the name only."}
+{"answer": 554000.0, "files": ["budget-20k.xlsx"], "id": "sq-41", "kind": "number", "question": "What is the total of all category budgets in the Categories sheet?"}
+{"answer": "Travel", "files": ["budget-20k.xlsx"], "id": "sq-42", "kind": "text", "question": "Which category in the Categories sheet has the largest budget? Answer with the category name."}
+{"answer": 6231.52, "files": ["notes.csv"], "id": "sq-43", "kind": "number", "question": "What is the total of the amount column in notes.csv? Round to 2 decimal places."}
+{"answer": 259.65, "files": ["notes.csv"], "id": "sq-44", "kind": "number", "question": "What is the average amount in notes.csv? Round to 2 decimal places."}
+{"answer": 1.0, "files": ["notes.csv"], "id": "sq-45", "kind": "number", "question": "How many rows in notes.csv have the place 'archive'?"}
+{"answer": 2.0, "files": ["notes.csv"], "id": "sq-46", "kind": "number", "question": "How many rows in notes.csv have the place 'beacon'?"}
+{"answer": "lantern", "files": ["notes.csv"], "id": "sq-47", "kind": "text", "question": "In notes.csv, which item has the single largest amount? Answer with the item name."}
+{"answer": 2217.59, "files": ["notes.csv"], "id": "sq-48", "kind": "number", "question": "What is the total amount in notes.csv for dates from 2026-03-01 to 2026-03-10 inclusive? Round to 2 decimal places."}
+{"answer": 8.7, "files": ["notes.csv"], "id": "sq-49", "kind": "number", "question": "What is the smallest amount in notes.csv? Round to 2 decimal places."}
+{"answer": "mortar", "files": ["notes.csv"], "id": "sq-50", "kind": "text", "question": "In notes.csv, which place has the highest total amount? Answer with the place name."}

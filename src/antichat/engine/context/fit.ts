@@ -23,7 +23,7 @@ import {
   messageText,
   type TokenCounter,
 } from './tokenCounter';
-import {shrinkMessage, truncateHead} from './truncation';
+import {shrinkFileText, shrinkMessage, truncateHead} from './truncation';
 
 export const SUMMARY_BLOCK_HEADER = '# Earlier in this conversation';
 export const SUMMARY_BLOCK_LEAD =
@@ -286,7 +286,27 @@ export async function fitContext(input: FitInput): Promise<FitResult> {
     promptTokens = await counter.countPrompt(messages, tools);
   }
 
-  // 3. Shorten the largest message of the newest turn until it fits.
+  // 3. Text of attached files gives way before the user's own words.
+  let baseSystem = system;
+  for (
+    let attempt = 0;
+    attempt < 6 && baseSystem && promptTokens > budget.promptLimit;
+    attempt++
+  ) {
+    const text = await shrinkFileText(
+      messageText(baseSystem).text,
+      promptTokens - budget.promptLimit,
+      counter,
+    );
+    if (text === null) {
+      break;
+    }
+    baseSystem = {...baseSystem, content: text};
+    messages = compose(baseSystem, history, state);
+    promptTokens = await counter.countPrompt(messages, tools);
+  }
+
+  // 4. Shorten the largest message of the newest turn until it fits.
   let shrunkNewest = false;
   for (
     let attempt = 0;

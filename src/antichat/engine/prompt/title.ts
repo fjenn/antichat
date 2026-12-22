@@ -224,26 +224,8 @@ export interface TitleRequest {
   chatMessages?: ChatMessage[];
 }
 
-export function buildTitleMessages(request: TitleRequest): ChatMessage[] {
-  const reply = (request.assistantReply ?? '').trim();
-  if (request.chatMessages?.length) {
-    return [
-      ...request.chatMessages,
-      ...(reply ? [{role: 'assistant', content: reply}] : []),
-      {role: 'user', content: TITLE_INLINE_INSTRUCTION},
-    ];
-  }
-  // The reply is deliberately not shown: small models copy its first words
-  // instead of naming the topic (measured on LFM3 and Qwen3.5-0.8B).
-  const prompt = `Message:\n${clipText(request.userMessage, USER_CLIP)}\n\nTitle:`;
-  return [
-    {role: 'system', content: TITLE_SYSTEM_PROMPT},
-    {role: 'user', content: prompt},
-  ];
-}
-
 const STOPWORDS: Record<string, string[]> = {
-  en: 'the and is are to of in for with what how do does can my you it this that'.split(
+  en: 'the and is are to of in for with what how do does can my you it this that please an me make create write give want need would could should about'.split(
     ' ',
   ),
   de: 'der die das und ist nicht ich wie für mit ein eine mir bitte ohne zu auf was'.split(
@@ -292,10 +274,63 @@ export function guessLatinLanguage(text: string): string | null {
   return bestScore >= 2 && bestScore > second ? best : null;
 }
 
+const LANGUAGE_NAMES: Record<string, string> = {
+  en: 'English',
+  de: 'German',
+  es: 'Spanish',
+  fr: 'French',
+  it: 'Italian',
+  pt: 'Portuguese',
+  nl: 'Dutch',
+};
+
+export function buildTitleMessages(request: TitleRequest): ChatMessage[] {
+  const reply = (request.assistantReply ?? '').trim();
+  // Named outright when it is clear: small models otherwise drift to the
+  // language of the phone, of search results or of the system prompt.
+  const language =
+    LANGUAGE_NAMES[guessLatinLanguage(request.userMessage) ?? ''];
+  if (request.chatMessages?.length) {
+    return [
+      ...request.chatMessages,
+      ...(reply ? [{role: 'assistant', content: reply}] : []),
+      {
+        role: 'user',
+        content: language
+          ? `${TITLE_INLINE_INSTRUCTION} Write it in ${language}.`
+          : TITLE_INLINE_INSTRUCTION,
+      },
+    ];
+  }
+  // The reply is deliberately not shown: small models copy its first words
+  // instead of naming the topic (measured on LFM3 and Qwen3.5-0.8B).
+  const prompt = `Message:\n${clipText(request.userMessage, USER_CLIP)}\n\n${
+    language ? `Title in ${language}:` : 'Title:'
+  }`;
+  return [
+    {role: 'system', content: TITLE_SYSTEM_PROMPT},
+    {role: 'user', content: prompt},
+  ];
+}
+
 /**
- * Guard against an English title for a non-English chat, the usual failure
- * of small models. For a message that is clearly not English, most words of
- * the title must come from the conversation itself (same four-letter stem).
+ * Function words of the other languages above that are not English words
+ * too ("die", "con", "do", "mit" are left out on purpose).
+ */
+const FOREIGN_FUNCTION_WORDS = new Set(
+  (
+    'el los las del de y para por una le les des du et ou pour avec dans sur aux ' +
+    'der das und oder für ein eine het een voor gli di nel della uma os'
+  ).split(' '),
+);
+
+/**
+ * Guard against a title in another language than the chat. For a message
+ * that is clearly not English (an English title is the usual failure of
+ * small models), most words of the title must come from the conversation
+ * itself (same four-letter stem). For one that is clearly English (a
+ * Spanish title on a Spanish phone), no accented or foreign function word
+ * the conversation did not use itself.
  */
 export function titleMatchesLanguage(
   title: string,
@@ -306,12 +341,20 @@ export function titleMatchesLanguage(
     return false;
   }
   const language = guessLatinLanguage(userMessage);
-  if (!language || language === 'en') {
+  if (!language) {
     return true;
   }
-  const stems = new Set(
-    wordsOf(`${userMessage} ${assistantReply}`).map(word => word.slice(0, 4)),
-  );
+  const said = wordsOf(`${userMessage} ${assistantReply}`);
+  if (language === 'en') {
+    // "Registro de sueño Excel" for an English chat on a Spanish phone.
+    const seen = new Set(said);
+    return !wordsOf(title).some(
+      word =>
+        !seen.has(word) &&
+        (FOREIGN_FUNCTION_WORDS.has(word) || /[^\p{ASCII}]/u.test(word)),
+    );
+  }
+  const stems = new Set(said.map(word => word.slice(0, 4)));
   const content = wordsOf(title).filter(word => word.length >= 4);
   if (!content.length) {
     return true;

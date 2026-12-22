@@ -1,0 +1,10 @@
+# One message in the open chat: maestro test -e TEXT="…" ask.yaml
+appId: ${APP}
+---
+- tapOn:
+    id: "composer-input"
+- inputText: ${TEXT}
+- tapOn:
+    id: "composer-(send|primary)"
+- waitForAnimationToEnd:
+    timeout: 1500

@@ -183,6 +183,65 @@ describe('runAgent', () => {
     expect((finished[0] as any).outcome.responseContent).toBe('4');
   });
 
+  it('a required call stays required until one works; a watched call can be ended', async () => {
+    const step = (args: string) => ({
+      tokens: Array.from({length: 12}, () => ({
+        tool_calls: [
+          {
+            id: 'c',
+            type: 'function',
+            function: {name: 'make', arguments: args},
+          },
+        ],
+      })) as any,
+      result: {
+        text: '',
+        content: '',
+        tool_calls: [
+          {
+            id: 'c',
+            type: 'function',
+            function: {name: 'make', arguments: args},
+          },
+        ],
+      } as any,
+    });
+    const engine = makeScriptedEngine({
+      scripts: [
+        step('{"n":1}'),
+        step('{"n":2}'),
+        {tokens: [], result: {text: 'Done', content: 'Done'} as any},
+      ],
+    });
+    const seen: number[] = [];
+    const make = makeTalent('make', ({n}) => {
+      seen.push(n);
+      return n === 1
+        ? {type: 'error', summary: 'no', errorMessage: 'no'}
+        : {type: 'text', summary: 'ok'};
+    });
+    await collect(
+      runAgent({
+        engine,
+        initialParams: {...baseParams, tool_choice: 'required'} as any,
+        allowedTalentNames: ['make'],
+        talentLookup: () => make,
+        messageId: 'msg',
+        triggerMarkers: [],
+        watchCall: call =>
+          call.arguments === '{"n":2}'
+            ? {name: 'make', arguments: '{"n":3}'}
+            : null,
+      }),
+    );
+    expect(seen).toEqual([1, 3]);
+    expect(
+      (engine.completion as jest.Mock).mock.calls.map(
+        ([params]) => params.tool_choice,
+      ),
+    ).toEqual(['required', 'required', 'auto']);
+  });
+
   it('#3 tool call but second turn yields no further tool_calls → run finishes after follow-up', async () => {
     // Note: the runner does not consult `requiresModelResponse`; it always
     // performs a follow-up turn after tool calls and only exits the loop

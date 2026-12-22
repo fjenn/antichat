@@ -1,0 +1,8 @@
+appId: ${APP}
+---
+- tapOn:
+    id: "open-drawer"
+    optional: true
+- waitForAnimationToEnd
+- tapOn: "${NAME}.*"
+- waitForAnimationToEnd

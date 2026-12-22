@@ -84,7 +84,9 @@ describe('runPostTurn', () => {
       role: 'assistant',
       content: 'Day 1: Alfama.',
     });
-    expect(title.messages[3].content).toBe(TITLE_INLINE_INSTRUCTION);
+    expect(String(title.messages[3].content)).toContain(
+      TITLE_INLINE_INSTRUCTION,
+    );
     expect(followUps.kind).toBe('followups');
   });
 

@@ -130,6 +130,6 @@ describe('backend choice', () => {
 
   it('names the ports that are still fakes when the engine is selected', async () => {
     await loadBackend();
-    expect(fakePortNames().sort()).toEqual(['files', 'memory']);
+    expect(fakePortNames().sort()).toEqual(['memory']);
   });
 });

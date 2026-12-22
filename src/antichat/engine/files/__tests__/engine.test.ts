@@ -6,9 +6,11 @@ import {clearRequestProviders, prepareRequest} from '../../prompt/registry';
 import {Db} from '../../store/driver';
 import {migrate} from '../../store/schema';
 import {openNodeSqlite} from '../../store/__tests__/support/nodeDriver';
+import {citeRule} from '../cite';
 import {createFilesEngine, type FilesEngine} from '../engine';
 import type {FileIo} from '../native';
-import type {FilesRequestMeta} from '../provider';
+import type {FileRow} from '../FilesStore';
+import {answerIn, type FilesRequestMeta} from '../provider';
 import {registerFilesMigrations} from '../schema';
 import {SqlRejected, prepareSelect} from '../sql';
 import {setAudioTranscriber} from '../transcription';
@@ -161,7 +163,43 @@ describe('files engine', () => {
     expect(meta.inline).toEqual([file.id]);
     expect(meta.excerpts).toEqual([]);
     expect(tools).toEqual([]);
-    expect(user).toBe('What is the hotel limit?');
+    expect(user).toBe(
+      'What is the hotel limit?\n\n[You have the text of three.pdf above]',
+    );
+  });
+
+  it('answers in the language of the question, not of the file', () => {
+    const cv =
+      'Recién graduado en contabilidad, con un sólido conocimiento de los principios y la entrada de datos en un puesto. Idiomas: English';
+    expect(answerIn('Thanks! What should I improve in it?', cv)).toEqual([
+      'Answer in English',
+    ]);
+    for (const [said, text] of [
+      ['What should I improve?', 'The report of the year is in the file.'],
+      ['¿Qué puedo mejorar en el texto de la carta?', cv],
+      ['What would this be in Spanish?', cv],
+      ['Make it shorter', cv],
+      ['Can I have this as a PDF?', cv],
+    ]) {
+      expect(answerIn(said, text)).toEqual([]);
+    }
+  });
+
+  it('asks for a page only where there are pages', () => {
+    const file = (kind: string, pageLabel: string) =>
+      ({kind, data: {pageLabel}}) as unknown as FileRow;
+    const pdf = file('pdf', 'page');
+    const word = file('docx', 'section');
+    expect(citeRule([pdf])).toContain('(p. 12)');
+    expect(citeRule([pdf, word])).toMatch(
+      /\(p\. 12\)\. Give no page for other/,
+    );
+    expect(citeRule([file('pptx', 'slide')])).toMatch(
+      /^(?!.*p\.).*\(slide 3\)/,
+    );
+    for (const other of [word, file('xlsx', 'sheet'), file('docx', 'page')]) {
+      expect(citeRule([other])).toMatch(/^If the files do not/);
+    }
   });
 
   it('searches a 200-page PDF and hands over the page with the answer', async () => {
@@ -180,6 +218,15 @@ describe('files engine', () => {
     expect(meta.excerpts.length).toBeLessThanOrEqual(5);
     expect(meta.semantic).toBe(true);
     expect(tools).toEqual(['search_files']);
+    // Nothing about it in the file: the model is told so. One "s" too many
+    // still finds the word.
+    expect(user).not.toContain('No word of this question');
+    expect((await ask('How many holidays do I get?')).user).toContain(
+      'No word of this question occurs in the files.',
+    );
+    expect((await ask('Which depots are there?')).user).not.toContain(
+      'No word of this question',
+    );
     // The tool finds it again with other words.
     const result = await engine.tools[0].execute({query: 'Tromso depot code'});
     expect((result as {summary: string}).summary).toContain('p. 137');
@@ -225,6 +272,25 @@ describe('files engine', () => {
     expect((top as {summary: string}).summary).toContain(
       agg.top_region_by_revenue,
     );
+    // Column letters of the sheet, as small models write them.
+    const columns = (
+      await engine.store.tables((await engine.store.list('s1')).map(f => f.id))
+    )[0].columns.map(column => column.name);
+    const units = String.fromCharCode(65 + columns.indexOf('units'));
+    const letters = await sql.execute({
+      sql: `SELECT AVG(${units}) AS a FROM sales`,
+    });
+    expect((letters as {summary: string}).summary).toContain(
+      String(agg.average_units),
+    );
+    // A header as the sheet shows it, quoted or not.
+    for (const name of ['Unit price', '"Unit Price"', '`unit price`']) {
+      const shown = await sql.execute({
+        sql: `SELECT MAX(${name}) AS m FROM sales`,
+      });
+      expect((shown as {summary: string}).summary).not.toContain('error');
+      expect((shown as {summary: string}).summary).toMatch(/\d/);
+    }
     // xlsx: both sheets become tables.
     await add('sales.xlsx');
     const count = await sql.execute({sql: 'select count(*) from orders'});
@@ -276,10 +342,16 @@ describe('files engine', () => {
   });
 
   it("adopts the new chat's drafts and forgets a deleted chat's files", async () => {
-    await add('three.pdf', null);
+    const {file} = await add('three.pdf', null);
     expect(await engine.store.list('s1')).toHaveLength(0);
+    // Still in the new chat's composer: another chat does not take it.
+    await ask('hotel limit').catch(() => undefined);
+    expect(await engine.store.list('s1')).toHaveLength(0);
+    expect(await engine.store.abandoned()).toEqual([file.id]);
+    await engine.store.markFilesSent([file.id]);
     const {meta} = await ask('hotel limit');
     expect(meta.inline).toHaveLength(1);
+    expect(await engine.store.abandoned()).toEqual([]);
     await add('sales.csv');
     await engine.removeForSession('s1');
     expect(await engine.store.list('s1')).toHaveLength(0);

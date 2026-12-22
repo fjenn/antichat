@@ -128,7 +128,19 @@ export interface ConnectAppCard {
   direct?: boolean;
 }
 
+/** A file the assistant made or changed (`engine/documents`). */
+export interface FileCard {
+  type: 'file';
+  fileId: string;
+  /** The first version's id: the same for all versions of one file. */
+  rootId: string;
+  name: string;
+  version: number;
+  changes: string[];
+}
+
 export type RichCard =
+  | FileCard
   | ConnectAppCard
   | CalculatorCard
   | ConversionCard

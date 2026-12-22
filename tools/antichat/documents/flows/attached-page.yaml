@@ -1,0 +1,17 @@
+appId: ${APP}
+---
+- tapOn: "${PAGE}.*"
+- waitForAnimationToEnd
+- tapOn: "Probe net"
+- waitForAnimationToEnd
+- takeScreenshot: ${OUT}-1
+- tapOn: "Jump two"
+- waitForAnimationToEnd
+- takeScreenshot: ${OUT}-2
+- swipe:
+    direction: DOWN
+- swipe:
+    direction: DOWN
+- tapOn: "Outside"
+- waitForAnimationToEnd
+- takeScreenshot: ${OUT}-3

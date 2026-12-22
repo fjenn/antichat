@@ -14,6 +14,7 @@ import {
   installMemoryEngine,
   registerMemorySchemas,
 } from '../../engine/memory/install';
+import {registerFilesMigrations} from '../../engine/files/schema';
 import type {DeviceClass} from '../../engine/prompt/types';
 import {registerMemoryUi} from './register';
 
@@ -24,6 +25,7 @@ export function connectMemory(
 ): Promise<() => void> {
   connecting ??= (async () => {
     registerMemorySchemas();
+    registerFilesMigrations();
     const store = await conversationAdapter().store();
     const engine = await installMemoryEngine({
       db: store.db,

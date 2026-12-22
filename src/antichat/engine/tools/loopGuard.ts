@@ -85,6 +85,8 @@ function similarity(a: string, b: string): number {
   return shared / (left.size + right.size - shared);
 }
 
+const CORRECTED = new Set(['edit_file', 'pdf_action']);
+
 export class LoopGuard {
   private steps = 0;
   private calls = 0;
@@ -127,7 +129,11 @@ export class LoopGuard {
     }
     const previous = this.byTool.get(name) ?? [];
     const argsKey = canonical(args);
-    const near = previous.filter(other => similarity(other, argsKey) >= 0.8);
+    // Changing a file is put right step by step, and one word is a big
+    // difference there: only the very same call is a repeat.
+    const near = CORRECTED.has(name)
+      ? []
+      : previous.filter(other => similarity(other, argsKey) >= 0.8);
     if (near.length >= this.policy.maxSimilarCalls) {
       return {
         action: 'skip',

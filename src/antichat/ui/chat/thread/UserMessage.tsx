@@ -5,6 +5,9 @@ import {StyleSheet} from 'react-native-unistyles';
 import type {ChatMessageView} from '../../../contracts';
 import {useT} from '../../../locales';
 import {ContextMenu, Icon, PressableScale, Text} from '../../primitives';
+import {open as openFileCard} from '../../files/FileCard';
+import {FileTile} from '../../files/FileTile';
+import {typeLabel} from '../../files/words';
 import {isLoadableImage} from '../format';
 import {useThreadActions} from './actions';
 import {VersionSwitcher} from './VersionSwitcher';
@@ -63,12 +66,16 @@ export const UserMessage = memo(function UserBubble({
         </View>
       ) : null}
       {files.map(file => (
-        <View key={file.id} style={styles.file}>
-          <Icon name="document" size={18} color="textSecondary" />
-          <Text variant="callout" numberOfLines={1} style={styles.fileName}>
-            {file.name}
-          </Text>
-        </View>
+        <PressableScale
+          key={file.id}
+          testID="user-file"
+          accessibilityRole="button"
+          accessibilityLabel={file.name}
+          accessibilityHint={t('files.tap')}
+          onPress={() => openFileCard(file)}
+          style={styles.file}>
+          <FileTile name={file.name} detail={typeLabel(file.name)} />
+        </PressableScale>
       ))}
       {message.text ? (
         <ContextMenu
@@ -173,13 +180,12 @@ const styles = StyleSheet.create(theme => ({
     alignItems: 'center',
     gap: theme.spacing.sm,
     maxWidth: '78%',
-    minHeight: 44,
-    paddingHorizontal: theme.spacing.md,
-    borderRadius: theme.radii.md,
+    minHeight: 60,
+    paddingStart: 10,
+    paddingEnd: theme.spacing.lg,
+    borderRadius: theme.radii.lg,
+    borderCurve: 'continuous',
     backgroundColor: theme.colors.surface,
-  },
-  fileName: {
-    flexShrink: 1,
   },
   fold: {
     paddingHorizontal: theme.spacing.xs,

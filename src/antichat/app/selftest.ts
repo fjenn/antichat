@@ -11,6 +11,7 @@ import {wavToSpeechPcm} from '../engine/voice/audio/wav';
 import {createWhisperRnBackend} from '../engine/voice/bindings/whisperRn';
 import {antichatNative} from '../engine/downloads/native';
 import {modelCoordinator} from '../ui/models/shared';
+import {documentCheck} from './selftestDocuments';
 import {diagEnabled, diagEvent, diagUrl} from './diagnostics';
 import {fakeConnectorsAvailable} from 'antichat-fake-connectors';
 import {installConnectors} from '../engine/mcp/install';
@@ -82,6 +83,7 @@ export async function runSelfTestIfAsked(): Promise<void> {
       start: answer.slice(0, 160),
     });
   }
+  await documentCheck();
   await connectorCheck();
   await dictationCheck();
   diagEvent('selftest_done');

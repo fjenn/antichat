@@ -9,7 +9,22 @@ import {
 } from '../../../adapters/turnExtras';
 import {openConnectorsScreen} from '../../../app/navigate';
 import {ConnectAppCard, useConnectors} from '../../connectors';
+import {FileCard} from '../../files/FileCard';
 import {Icon, PressableScale, Text} from '../../primitives';
+
+/** The files an answer made or changed, right under its words. */
+export function AnswerFiles({messageId}: {messageId: string}) {
+  const {files} = useSyncExternalStore(subscribeTurnExtras, () =>
+    turnExtrasFor(messageId),
+  );
+  return files?.length ? (
+    <View style={styles.files}>
+      {files.map(file => (
+        <FileCard key={file.id} messageId={messageId} file={file} />
+      ))}
+    </View>
+  ) : null;
+}
 
 /**
  * Under an answer: the web pages it drew on, as pills that open the page,
@@ -100,6 +115,11 @@ function ConnectCard({
 }
 
 const styles = StyleSheet.create(theme => ({
+  files: {
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.md,
+    marginBottom: theme.spacing.xs,
+  },
   wrap: {
     gap: theme.spacing.sm,
     marginTop: theme.spacing.xs,

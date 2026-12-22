@@ -96,8 +96,8 @@ android {
         applicationId "ai.antichat.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 20
-        versionName "1.0.10"
+        versionCode 23
+        versionName "1.0.12"
         ndk {
             // The chips asked for (release builds: arm64 only, about 30 MB smaller).
             abiFilters(*((findProperty("reactNativeArchitectures") ?: "arm64-v8a,x86_64").toString().split(",")))
@@ -257,6 +257,11 @@ dependencies {
     implementation platform('com.google.firebase:firebase-bom:34.4.0')
     implementation 'com.google.firebase:firebase-appcheck-playintegrity'
     implementation 'com.google.firebase:firebase-appcheck-debug'
+
+    // ANTICHAT: files engine (M10). PDFium for PDF text by page; ML Kit text
+    // recognition with the bundled Latin model (no Play services download).
+    implementation("io.legere:pdfiumandroid:1.0.35")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
 
     // Room dependencies for DownloadModule
     def room_version = "2.8.2"

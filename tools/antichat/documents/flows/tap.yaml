@@ -1,0 +1,5 @@
+appId: ${APP}
+---
+- tapOn:
+    id: "composer-input"
+- inputText: "This is a longer message that should wrap over several lines at this size"

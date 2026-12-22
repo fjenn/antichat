@@ -19,7 +19,8 @@ import {toolCatalog, type ToolCatalog} from '../tools/catalog';
 import {currentTurn} from '../tools/turnState';
 import type {AntichatTool, ToolContext, ToolOutput} from '../tools/types';
 import type {RequestProvider} from '../prompt/types';
-import {KNOWN_APPS, normalizeText} from './apps';
+import {KNOWN_APPS, meansApp, normalizeText} from './apps';
+import {asksForFile} from '../documents/intent';
 import {McpError, type McpToolInfo} from './client';
 import {
   COMPOSIO_EXECUTE,
@@ -486,6 +487,9 @@ export function mentionedApps(
   for (const kind of kinds) {
     const apps = KNOWN_APPS.filter(app => app.kinds.includes(kind));
     const connected = apps.filter(app => store.isConnected(app.slug));
+    if (!connected.length && asksForFile(text) && !meansApp(text)) {
+      continue;
+    }
     for (const app of connected.length > 0 ? connected : apps.slice(0, 1)) {
       found.set(app.slug, app.title);
     }

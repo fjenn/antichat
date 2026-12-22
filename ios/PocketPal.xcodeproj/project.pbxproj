@@ -16,6 +16,7 @@
 		3EDC514D4078B7A89BED1E2B /* LlamaMetalGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6CA3E88E37942C2F4847E70 /* LlamaMetalGateTests.swift */; };
 		462286CCF98CD320DB2020C1 /* AntiChatNativeModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 1E73213BED39163810A341B3 /* AntiChatNativeModule.m */; };
 		468C5914EED04BB8A4C21D62 /* Inter-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 31A359F6A91445EA88D5326B /* Inter-Medium.ttf */; };
+		4C4D84E6BE9E77ED17F1ECCE /* PdfExtractorModule.m in Sources */ = {isa = PBXBuildFile; fileRef = EBC76AC7746EE896D4F82F1B /* PdfExtractorModule.m */; };
 		525EFBDA6DC64C2BBE87063A /* JetBrainsMono-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9FFFE5CF13C04970AB5BF8BF /* JetBrainsMono-Medium.ttf */; };
 		64C7CA9A61E64268BEC1A3BE /* Inter-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 1C8910232AC14C2091248E32 /* Inter-Bold.ttf */; };
 		65381C9733F64DF8AAF06FFE /* Fraunces-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = EF0088E7A2A54A98B6421742 /* Fraunces-Regular.ttf */; };
@@ -35,6 +36,7 @@
 		A86CF0D42EA57BE100BFFCEE /* LlamaContextWrapper.mm in Sources */ = {isa = PBXBuildFile; fileRef = A86CF0D32EA57BE100BFFCEE /* LlamaContextWrapper.mm */; settings = {COMPILER_FLAGS = "-I\"$(SRCROOT)/../node_modules/llama.rn/cpp\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/include\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/include\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/common\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/src\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/tools/mtmd\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/vendor\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/vendor/hash\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/codec.cpp/include\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/codec.cpp/common\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/codec.cpp/src\" -I\"$(PODS_ROOT)/Headers/Private/Yoga\" -I\"${PODS_ROOT}/React-graphics\" -I\"${PODS_ROOT}/React-graphics/react/renderer/graphics/platform/ios\" -I\"${PODS_ROOT}/React-Fabric\" -I\"${PODS_ROOT}/React-Fabric/react/renderer/components/view/platform/cxx\" -I\"${PODS_ROOT}/React-FabricImage\" -I\"${PODS_ROOT}/ReactCommon\" -I\"${PODS_ROOT}/ReactCommon/react/nativemodule/core\" -I\"${PODS_ROOT}/React-runtimeexecutor\" -I\"${PODS_ROOT}/React-runtimeexecutor/platform/ios\" -I\"${PODS_ROOT}/React-NativeModulesApple\" -I\"${PODS_ROOT}/React-RCTFabric\" -I\"${PODS_ROOT}/React-utils\" -I\"${PODS_ROOT}/React-featureflags\" -I\"${PODS_ROOT}/React-debug\" -I\"${PODS_ROOT}/React-ImageManager\" -I\"${PODS_ROOT}/React-rendererdebug\" -I\"${PODS_ROOT}/React-renderercss\" -I\"$(PODS_ROOT)/ReactNativeDependencies/Headers\""; }; };
 		A8B4FFDC2EA5736100CD3B4C /* DeepLinkModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8B4FFDB2EA5736100CD3B4C /* DeepLinkModule.swift */; };
 		A8B4FFDD2EA5736100CD3B4C /* DeepLinkModule.m in Sources */ = {isa = PBXBuildFile; fileRef = A8B4FFDA2EA5736100CD3B4C /* DeepLinkModule.m */; };
+		ABB1B68F82D2EBA7953F1E72 /* OcrModule.m in Sources */ = {isa = PBXBuildFile; fileRef = F30B2BF128C0DA99D022F96F /* OcrModule.m */; };
 		B70FB28C50CE468DAF8D023A /* JetBrainsMono-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = FF9D2CC3DF0F4073AB223CC1 /* JetBrainsMono-Regular.ttf */; };
 		C0270FB5CD74463CA3FF5284 /* Inter-ExtraBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B033E4AC2D8E41719BF5142F /* Inter-ExtraBold.ttf */; };
 		C12BD91DEBF24C6F8A87DF6E /* JetBrainsMono-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9FFFE5CF13C04970AB5BF8BF /* JetBrainsMono-Medium.ttf */; };
@@ -42,6 +44,8 @@
 		D2383657A264CC8550057BF7 /* Pods_PocketPal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4DFBC07983ED2DF7BDC06A78 /* Pods_PocketPal.framework */; };
 		D6B3E4A698578C0898F41542 /* AntiChatSpikeModule.mm in Sources */ = {isa = PBXBuildFile; fileRef = 268BBB90F706D1D2BF7A87EE /* AntiChatSpikeModule.mm */; };
 		D8E18E11449A09A8A897589A /* LlamaMetalGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF2683BD3A5A47E1D34C52E9 /* LlamaMetalGate.swift */; };
+		E3EDB08D7A66538E70CF3D62 /* PdfExtractorModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F44BB788B5928BF52169C77 /* PdfExtractorModule.swift */; };
+		E570BD9F67E58E84ADE0162B /* OcrModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7A5CB2946BAD31A3EBED7EA /* OcrModule.swift */; };
 		EB8350408C2C4824B1AEDD41 /* Fraunces-Italic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 5CA7744EABD04174A8E4568B /* Fraunces-Italic.ttf */; };
 		F445F07A7EF35EE42F33E70E /* Pods_PocketPalTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5BE9178918FB554430859394 /* Pods_PocketPalTests.framework */; };
 		F9A66CA33C74FE07F507384A /* AntiChatNativeModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD07A055B5D7DD26C91A9F8E /* AntiChatNativeModule.swift */; };
@@ -77,6 +81,7 @@
 		7545B8526CB62FD9736F06EE /* Pods-PocketPal-PocketPalTests.profiling.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-PocketPal-PocketPalTests.profiling.xcconfig"; path = "Target Support Files/Pods-PocketPal-PocketPalTests/Pods-PocketPal-PocketPalTests.profiling.xcconfig"; sourceTree = "<group>"; };
 		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = PocketPal/AppDelegate.swift; sourceTree = "<group>"; };
 		7679C04803B13C51110CF733 /* Pods-PocketPal-PocketPalTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-PocketPal-PocketPalTests.release.xcconfig"; path = "Target Support Files/Pods-PocketPal-PocketPalTests/Pods-PocketPal-PocketPalTests.release.xcconfig"; sourceTree = "<group>"; };
+		7F44BB788B5928BF52169C77 /* PdfExtractorModule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PdfExtractorModule.swift; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = PocketPal/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		93A7641D83984354A782059B /* Inter-Thin.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter-Thin.ttf"; path = "../src/assets/fonts/Inter-Thin.ttf"; sourceTree = "<group>"; };
 		94722BA2FE16147631D7CA68 /* Pods-PocketPal.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-PocketPal.release.xcconfig"; path = "Target Support Files/Pods-PocketPal/Pods-PocketPal.release.xcconfig"; sourceTree = "<group>"; };
@@ -107,14 +112,17 @@
 		C5BB422A56184C889DB9EAFD /* Inter-SemiBold.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter-SemiBold.ttf"; path = "../src/assets/fonts/Inter-SemiBold.ttf"; sourceTree = "<group>"; };
 		CBF6C548BB3F2A8C092AF65F /* Pods-PocketPalTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-PocketPalTests.release.xcconfig"; path = "Target Support Files/Pods-PocketPalTests/Pods-PocketPalTests.release.xcconfig"; sourceTree = "<group>"; };
 		D1AAE001F3801FCC563FD822 /* AntiChatDownloadCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AntiChatDownloadCore.swift; sourceTree = "<group>"; };
+		D7A5CB2946BAD31A3EBED7EA /* OcrModule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = OcrModule.swift; sourceTree = "<group>"; };
 		D7E2FFE9CB7F306267D08959 /* AppIcon.icon */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		DA6A370051DF3CD40E35EB5C /* Pods-PocketPalTests.profiling.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-PocketPalTests.profiling.xcconfig"; path = "Target Support Files/Pods-PocketPalTests/Pods-PocketPalTests.profiling.xcconfig"; sourceTree = "<group>"; };
 		DD07A055B5D7DD26C91A9F8E /* AntiChatNativeModule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AntiChatNativeModule.swift; sourceTree = "<group>"; };
 		DD2C8D6558EDD02DB9DE5B35 /* AntiChatDevBaseline.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = AntiChatDevBaseline.entitlements; sourceTree = "<group>"; };
 		E99C8033A91D40AB8D2BD167 /* Fraunces-Medium.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = "Fraunces-Medium.ttf"; path = "../src/assets/fonts/Fraunces-Medium.ttf"; sourceTree = "<group>"; };
+		EBC76AC7746EE896D4F82F1B /* PdfExtractorModule.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = PdfExtractorModule.m; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 		EE113D56B0AD433688D66860 /* Fraunces-MediumItalic.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = "Fraunces-MediumItalic.ttf"; path = "../src/assets/fonts/Fraunces-MediumItalic.ttf"; sourceTree = "<group>"; };
 		EF0088E7A2A54A98B6421742 /* Fraunces-Regular.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = "Fraunces-Regular.ttf"; path = "../src/assets/fonts/Fraunces-Regular.ttf"; sourceTree = "<group>"; };
+		F30B2BF128C0DA99D022F96F /* OcrModule.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = OcrModule.m; sourceTree = "<group>"; };
 		F97DC2F923F71476344DBEAF /* Pods-PocketPal.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-PocketPal.debug.xcconfig"; path = "Target Support Files/Pods-PocketPal/Pods-PocketPal.debug.xcconfig"; sourceTree = "<group>"; };
 		FA019FB162DB40EEC988459A /* Pods-PocketPalTests.appstore.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-PocketPalTests.appstore.xcconfig"; path = "Target Support Files/Pods-PocketPalTests/Pods-PocketPalTests.appstore.xcconfig"; sourceTree = "<group>"; };
 		FA34A597862D59C10301EDCC /* Pods-PocketPalTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-PocketPalTests.debug.xcconfig"; path = "Target Support Files/Pods-PocketPalTests/Pods-PocketPalTests.debug.xcconfig"; sourceTree = "<group>"; };
@@ -209,6 +217,10 @@
 				1E73213BED39163810A341B3 /* AntiChatNativeModule.m */,
 				DD07A055B5D7DD26C91A9F8E /* AntiChatNativeModule.swift */,
 				D7E2FFE9CB7F306267D08959 /* AppIcon.icon */,
+				F30B2BF128C0DA99D022F96F /* OcrModule.m */,
+				D7A5CB2946BAD31A3EBED7EA /* OcrModule.swift */,
+				EBC76AC7746EE896D4F82F1B /* PdfExtractorModule.m */,
+				7F44BB788B5928BF52169C77 /* PdfExtractorModule.swift */,
 			);
 			name = AntiChat;
 			path = AntiChat;
@@ -633,6 +645,10 @@
 				96C0A58A694C04AA6C0D3FE3 /* AntiChatDownloadCore.swift in Sources */,
 				462286CCF98CD320DB2020C1 /* AntiChatNativeModule.m in Sources */,
 				F9A66CA33C74FE07F507384A /* AntiChatNativeModule.swift in Sources */,
+				ABB1B68F82D2EBA7953F1E72 /* OcrModule.m in Sources */,
+				E570BD9F67E58E84ADE0162B /* OcrModule.swift in Sources */,
+				4C4D84E6BE9E77ED17F1ECCE /* PdfExtractorModule.m in Sources */,
+				E3EDB08D7A66538E70CF3D62 /* PdfExtractorModule.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1352,7 +1368,7 @@
 				CODE_SIGN_ENTITLEMENTS = "$(ANTICHAT_ENTITLEMENTS)";
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 18;
+				CURRENT_PROJECT_VERSION = 23;
 				DEVELOPMENT_TEAM = "";
 				INFOPLIST_FILE = PocketPal/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
@@ -1360,7 +1376,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0.8;
+				MARKETING_VERSION = 1.0.12;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",

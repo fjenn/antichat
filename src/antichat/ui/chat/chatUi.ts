@@ -19,6 +19,15 @@ export interface EditTarget {
   text: string;
 }
 
+export interface FilePreview {
+  name: string;
+  /** Markdown, or the page itself for an HTML file. */
+  text: string;
+  share: () => void;
+  /** Opens the file with its own looks (colours, charts). */
+  layout?: () => void;
+}
+
 export class ChatUi {
   /** "Think" asks the model to reason first; off by default. */
   effort: Effort = 'fast';
@@ -31,6 +40,9 @@ export class ChatUi {
   reasoningFor: string | null = null;
   /** The message opened for text selection. */
   selecting: ChatMessageView | null = null;
+
+  /** A file shown inside the app. */
+  preview: FilePreview | null = null;
 
   constructor() {
     makeAutoObservable(this, {}, {autoBind: true});
@@ -86,6 +98,10 @@ export class ChatUi {
 
   showReasoning(messageId: string | null): void {
     this.reasoningFor = messageId;
+  }
+
+  showPreview(preview: FilePreview | null): void {
+    this.preview = preview;
   }
 
   selectText(message: ChatMessageView | null): void {

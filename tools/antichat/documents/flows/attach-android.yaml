@@ -1,0 +1,22 @@
+# The + menu, Files, and a file from Downloads (Android's own picker).
+appId: ${APP}
+---
+- tapOn:
+    id: "composer-add"
+- waitForAnimationToEnd
+- tapOn:
+    id: "attach-files?"
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: "(?i)Recent files"
+    commands:
+      - tapOn: "Show roots"
+      - waitForAnimationToEnd
+      - tapOn: "Downloads"
+      - waitForAnimationToEnd
+- scrollUntilVisible:
+    element: "${NAME}"
+    visibilityPercentage: 60
+- tapOn: "${NAME}"
+- waitForAnimationToEnd

@@ -1,0 +1,17 @@
+appId: ${APP}
+---
+- runFlow:
+    when:
+      visible:
+        id: "file-preview-close"
+    commands:
+      - tapOn:
+          id: "file-preview-close"
+- runFlow:
+    when:
+      notVisible:
+        id: "composer-input"
+    commands:
+      - tapOn:
+          point: "10%,10%"
+- waitForAnimationToEnd

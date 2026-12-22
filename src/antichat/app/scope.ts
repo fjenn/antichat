@@ -10,7 +10,7 @@ export const V1 = {
   /** The + button and its sheet (web search, apps). */
   attachSheet: true,
   /** Camera, photos and files in the + sheet. */
-  attachments: false,
+  attachments: true,
   /** "Think longer" in the + sheet (the model menu has the switch). */
   thinkTool: false,
   /** "Study and learn". */

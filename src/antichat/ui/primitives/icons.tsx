@@ -12,6 +12,8 @@ import AudioLines from 'lucide-react-native/icons/audio-lines';
 import Calculator from 'lucide-react-native/icons/calculator';
 import ArchiveRestore from 'lucide-react-native/icons/archive-restore';
 import Braces from 'lucide-react-native/icons/braces';
+import FileSpreadsheet from 'lucide-react-native/icons/file-spreadsheet';
+import Presentation from 'lucide-react-native/icons/presentation';
 import Camera from 'lucide-react-native/icons/camera';
 import Check from 'lucide-react-native/icons/check';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
@@ -158,6 +160,8 @@ export const glyphs = {
   temporary: MessageCircleDashed,
   quote: Reply,
   document: FileText,
+  table: FileSpreadsheet,
+  slides: Presentation,
   paste: ClipboardGlyph,
   research: Telescope,
   study: GraduationCap,
@@ -276,4 +280,7 @@ export const SF_SYMBOLS: Partial<Record<IconName, string>> = {
   location: 'location',
   unarchive: 'arrow.up.bin',
   undo: 'arrow.uturn.backward',
+  download: 'square.and.arrow.down',
+  table: 'tablecells',
+  recent: 'clock',
 };

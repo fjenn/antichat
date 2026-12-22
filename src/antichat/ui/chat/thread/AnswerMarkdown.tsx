@@ -11,6 +11,7 @@ import {useUnistyles} from 'react-native-unistyles';
 import {translate} from '../../../locales';
 import {typography} from '../../../theme';
 import {haptics, toast} from '../../primitives';
+import {spacedTables} from '../format';
 import {FLAGS} from './markdownFlags';
 import {createMarkdownStyle, type MarkdownVariant} from './markdownStyle';
 
@@ -62,6 +63,7 @@ export const AnswerMarkdown = memo(function Markdown({
   testID,
 }: AnswerMarkdownProps) {
   const {theme} = useUnistyles();
+  const spaced = useMemo(() => spacedTables(text), [text]);
   const style = useMemo(
     () => createMarkdownStyle(theme, variant),
     [theme, variant],
@@ -70,7 +72,7 @@ export const AnswerMarkdown = memo(function Markdown({
     <EnrichedMarkdownText
       testID={testID}
       flavor={layout === 'block' ? 'github' : 'commonmark'}
-      markdown={stream ? undefined : text}
+      markdown={stream ? undefined : spaced}
       stream={stream}
       streamingConfig={STREAMING}
       markdownStyle={style}

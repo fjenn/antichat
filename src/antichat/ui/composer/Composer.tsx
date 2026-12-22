@@ -15,6 +15,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  ActivityIndicator,
   Image,
   ScrollView,
   TextInput,
@@ -38,7 +39,7 @@ import {StyleSheet, useUnistyles} from 'react-native-unistyles';
 
 import {getPorts, usePort} from '../../adapters';
 import {currentBackend} from '../../adapters/backend';
-import type {SendInput} from '../../contracts';
+import type {DraftAttachment, SendInput} from '../../contracts';
 import {useT} from '../../locales';
 import {typography} from '../../theme';
 import {chatUi, type EditTarget} from '../chat/chatUi';
@@ -57,6 +58,8 @@ import {
   type SheetHandle,
 } from '../primitives';
 import {DictationButton, DictationLayer, useDictating} from '../voice';
+import {FileTile} from '../files/FileTile';
+import {reasonFor, statusLine} from '../files/words';
 import {AttachSheet} from './AttachSheet';
 import {
   MAX_LINES,
@@ -278,6 +281,22 @@ export const Composer = observer(
       setText(current ? `${current}\n${paste.text}` : paste.text);
     };
 
+    const explain = (draft: DraftAttachment) => {
+      const reason = reasonFor(draft, ports.files.maxPerMessage);
+      if (reason) {
+        toast.show({message: reason.why});
+      }
+    };
+    const fileLabel = (draft: DraftAttachment) => {
+      const reason = reasonFor(draft, ports.files.maxPerMessage);
+      return reason
+        ? t('files.failedLabel', {
+            name: draft.attachment.name,
+            reason: reason.why,
+          })
+        : `${draft.attachment.name}, ${statusLine(draft, ports.files.maxPerMessage)}`;
+    };
+
     const ready = attachments.filter(item => item.state.status === 'ready');
     const preparing = attachments.some(
       item => item.state.status === 'processing',
@@ -332,7 +351,7 @@ export const Composer = observer(
       setPastes([]);
       keepInField.current = false;
       chatUi.setQuote(null);
-      ports.files.clear(conversationId);
+      ports.files.markSent(conversationId);
       ports.tools.clearActive(conversationId);
       onSend(message);
     };
@@ -474,18 +493,44 @@ export const Composer = observer(
                         style={styles.thumbnail}
                       />
                     ) : (
-                      <>
-                        <Icon name="document" size={18} color="textSecondary" />
-                        <Text
-                          variant="footnote"
-                          numberOfLines={2}
-                          style={styles.attachmentName}>
-                          {attachment.name}
-                        </Text>
-                      </>
+                      <PressableScale
+                        testID={`composer-file-${ingest.status}`}
+                        accessibilityLabel={fileLabel({
+                          attachment,
+                          state: ingest,
+                        })}
+                        disabled={ingest.status !== 'failed'}
+                        onPress={() => explain({attachment, state: ingest})}
+                        style={styles.fileTile}>
+                        <FileTile
+                          name={attachment.name}
+                          detail={statusLine(
+                            {attachment, state: ingest},
+                            ports.files.maxPerMessage,
+                          )}
+                          busy={ingest.status === 'processing'}
+                          failed={ingest.status === 'failed'}
+                        />
+                      </PressableScale>
                     )}
-                    {ingest.status === 'processing' ? (
-                      <View style={styles.attachmentVeil} />
+                    {attachment.kind === 'image' &&
+                    ingest.status === 'processing' ? (
+                      <View style={styles.attachmentVeil}>
+                        <ActivityIndicator color="#FFFFFF" />
+                      </View>
+                    ) : null}
+                    {attachment.kind === 'image' &&
+                    ingest.status === 'failed' ? (
+                      <PressableScale
+                        testID="composer-file-failed"
+                        accessibilityLabel={fileLabel({
+                          attachment,
+                          state: ingest,
+                        })}
+                        onPress={() => explain({attachment, state: ingest})}
+                        style={styles.attachmentVeil}>
+                        <Icon name="alert" size={22} tint="#FFFFFF" />
+                      </PressableScale>
                     ) : null}
                     <PressableScale
                       accessibilityRole="button"
@@ -571,7 +616,8 @@ export const Composer = observer(
                 styles.input(expanded),
                 {
                   fontSize: FONT_SIZE,
-                  lineHeight,
+                  // The system scales this with the text; the heights it does not.
+                  lineHeight: LINE_HEIGHT,
                   minHeight: minInput,
                   maxHeight: maxInput,
                 },
@@ -714,32 +760,35 @@ const styles = StyleSheet.create(theme => ({
     paddingTop: theme.spacing.xs,
   },
   attachment: (image: boolean) => ({
-    width: image ? 64 : 148,
-    height: 64,
+    width: image ? 64 : 196,
+    height: 60,
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.sm,
-    paddingHorizontal: image ? 0 : theme.spacing.md,
+    paddingStart: image ? 0 : 10,
+    paddingEnd: image ? 0 : theme.spacing.lg,
     borderRadius: theme.radii.md,
     borderCurve: 'continuous',
     backgroundColor: theme.colors.surface,
   }),
   thumbnail: {
     width: 64,
-    height: 64,
+    height: 60,
     borderRadius: theme.radii.md,
   },
   thumbnailMissing: {
     width: 64,
-    height: 64,
+    height: 60,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  attachmentName: {
+  fileTile: {
     flex: 1,
   },
   attachmentVeil: {
     ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderRadius: theme.radii.md,
     backgroundColor: theme.colors.scrim,
   },

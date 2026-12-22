@@ -1,0 +1,4 @@
+appId: ${APP}
+---
+- tapOn: "Files"
+- waitForAnimationToEnd

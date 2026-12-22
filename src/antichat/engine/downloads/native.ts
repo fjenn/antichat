@@ -57,6 +57,8 @@ interface AntiChatNativeModule {
   diagnostics?(): Promise<Record<string, unknown>>;
   /** Android only: the action of the intent that launched the app. */
   launchAction?(): Promise<string | null>;
+  /** Android: running on a Firebase Test Lab phone. */
+  isTestLab?(): Promise<boolean>;
   // both
   hashFile(path: string, token: string): Promise<string>;
   memoryInfo(): Promise<NativeMemoryInfo>;

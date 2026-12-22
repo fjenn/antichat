@@ -1,0 +1,10 @@
+appId: ${APP}
+---
+- launchApp:
+    stopApp: true
+    arguments:
+      RCT_jsLocation: "localhost:8097"
+- extendedWaitUntil:
+    visible:
+        id: "composer-input"
+    timeout: 60000

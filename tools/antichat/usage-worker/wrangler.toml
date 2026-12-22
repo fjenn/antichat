@@ -1,0 +1,16 @@
+# Anonymous active-use count for the AntiChat phone app (src/antichat/app/usage.ts).
+# Free plan. Deploy: npx wrangler deploy   Stats: tools/antichat/usage-stats.sh
+# or <worker address>/stats?token=<STATS_TOKEN secret>
+name = "antichat-usage"
+main = "index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "antichat-usage"
+database_id = "b97ee0a4-4384-44f8-80bc-8656ab8b49c5"
+
+# Drops day rows older than 400 days.
+[triggers]
+crons = ["17 3 * * *"]

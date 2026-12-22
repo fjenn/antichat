@@ -6,12 +6,14 @@ import type {TalentEngine} from '../../../services/talents/types';
 import type {EmbeddingService} from '../memory/embeddings/service';
 import type {DeviceClass, RequestProvider} from '../prompt/types';
 import type {Db} from '../store/driver';
+import {createDocuments, type Documents} from '../documents';
+import {asTalentEngine} from '../tools/talentAdapter';
 import {randomId} from '../store/ConversationStore';
-import {FilesStore, type FileRow} from './FilesStore';
+import {FilesStore, type FileRow, type MadeFile} from './FilesStore';
 import {ingestFile, type IngestResult} from './ingest';
 import {fileBudgetFor, type FileBudget} from './limits';
 import type {FileIo} from './native';
-import {createFilesProvider} from './provider';
+import {createFilesProvider, fileOrderProvider} from './provider';
 import {createSearchFilesTool, createSqlQueryTool} from './tools';
 
 export interface FilesEngineOptions {
@@ -22,6 +24,8 @@ export interface FilesEngineOptions {
   nCtx?: () => number | undefined;
   visionActive?: () => boolean;
   currentSessionId?: () => string | null | undefined;
+  /** Language and country of the phone, for the paper size. */
+  locale?: () => string | undefined;
   charsPerToken?: () => number;
   newId?: () => string;
 }
@@ -34,6 +38,8 @@ export interface AddFileInput {
   /** The chat it is attached in; null = the composer of a new chat. */
   sessionId: string | null;
   projectId?: string | null;
+  /** Written by the assistant. */
+  made?: MadeFile;
   /** Copy the file into the app's storage first (picker and share URIs). */
   keep?: boolean;
 }
@@ -43,10 +49,13 @@ export type FilesEvent =
   | {type: 'progress'; fileId: string; fraction: number}
   | {type: 'ready' | 'failed'; file: FileRow}
   | {type: 'removed'; fileId: string; sessionId: string | null}
+  /** A file the assistant made now belongs to an answer. */
+  | {type: 'made'; messageId: string}
   | {type: 'sql'; sql: string; ok: boolean; text: string};
 
 export interface FilesEngine {
   readonly store: FilesStore;
+  readonly documents: Documents;
   readonly providers: RequestProvider[];
   readonly tools: TalentEngine[];
   budget(): FileBudget;
@@ -114,18 +123,29 @@ export function createFilesEngine(options: FilesEngineOptions): FilesEngine {
     return result;
   };
 
+  const documents = createDocuments({
+    engine: {add, store},
+    io: options.io,
+    locale: options.locale,
+    currentSessionId: toolOptions.currentSessionId,
+  });
+
   return {
     store,
+    documents,
     providers: [
       createFilesProvider({
         store,
+        documents,
         embedder: options.embedding?.provider('query'),
         visionActive,
       }),
+      fileOrderProvider,
     ],
     tools: [
       createSearchFilesTool(toolOptions),
       createSqlQueryTool(toolOptions),
+      ...documents.tools.map(asTalentEngine),
     ],
     budget,
     add,

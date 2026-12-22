@@ -1,0 +1,10 @@
+<!doctype html><meta name=viewport content="width=device-width"><pre id=o style="font-size:16px;white-space:pre-wrap">running</pre><script type=module>
+const L=m=>{o.textContent+='\n'+m;fetch('/log?'+encodeURIComponent(navigator.userAgent.slice(0,110)+' | '+m))};
+try{const t0=performance.now();const P='/.cache/node_modules/pyodide/';const {loadPyodide}=await import(P+'pyodide.mjs');
+const py=await loadPyodide({indexURL:P});const t1=performance.now();
+const sp=py.runPython('import site;site.getsitepackages()[0]');
+for(const w of await (await fetch('/wheels.json')).json())py.unpackArchive(await (await fetch('/.cache/wheels/'+w)).arrayBuffer(),'wheel',{extractDir:sp});
+const t2=performance.now();let s='boot '+(t1-t0|0)+' unpack '+(t2-t1|0);
+for(const m of ['docx','openpyxl','pptx']){const a=performance.now();py.runPython('import '+m);s+=' '+m+' '+(performance.now()-a|0)}
+L(s+' total '+(performance.now()-t0|0)+' heapMB '+(py._module.HEAP8.length/1048576|0));}catch(e){L('ERR '+e)}
+</script>

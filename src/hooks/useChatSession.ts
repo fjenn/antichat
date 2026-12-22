@@ -3,6 +3,9 @@ import {
   silentThinkers,
   watchStep,
 } from '../antichat/engine/prompt/hygiene/stepWatch';
+import {aboutTools, isStuck} from '../antichat/engine/documents/tidy';
+import {finishWriting, setWriting} from '../antichat/engine/documents/writing';
+import {withFileOrders} from '../antichat/adapters/fileOrders';
 import {newlyActivatedTools} from '../antichat/engine/tools/turnState';
 import {AccessibilityInfo} from 'react-native';
 
@@ -732,6 +735,7 @@ export const useChatSession = (
       chatSessionStore.setIsGenerating(false);
       chatSessionStore.setAgentUiState(initialAgentUiState);
       chatSessionStore.setToolCallTokenCount(0);
+      setWriting(null);
       releaseAwake?.();
     };
     if (lease.signal.aborted) {
@@ -796,6 +800,8 @@ export const useChatSession = (
         conversationId: conversationIdRef.current,
         copyable: true,
         multimodal: hasImages,
+        // ANTICHAT: files sent with the message (shown in its bubble).
+        ...message.metadata,
         ...(opts.spoken ? {spoken: true} : {}),
       },
     };
@@ -901,7 +907,12 @@ export const useChatSession = (
     let undone: UndoneSend | undefined;
     try {
       const events = runAgent({
-        engine,
+        // ANTICHAT: "save this as a PDF" needs no model (documents/direct.ts).
+        engine: withFileOrders(engine, {
+          sessionId: chatSessionStore.activeSessionId ?? null,
+          text: message.text,
+          messages: cleanCompletionParams.messages,
+        }),
         initialParams: cleanCompletionParams as ApiCompletionParams,
         allowedTalentNames: palTalents,
         talentLookup: name => talentRegistry.get(name),
@@ -911,9 +922,22 @@ export const useChatSession = (
         // ANTICHAT: apps search_tools found are used in the same answer.
         moreTools: offered => newlyActivatedTools(offered),
         // ANTICHAT: a looping or endless thought ends in a real answer.
+        // ANTICHAT: a file being written shows progress and ends in time.
+        watchCall: (call, chunks, added) =>
+          finishWriting(call, {
+            params: cleanCompletionParams,
+            added,
+            chunks,
+            contextTokens: localContext
+              ? modelStore.activeContextSettings?.n_ctx
+              : undefined,
+          }),
+        isStuck,
         watchStep: step =>
           watchStep(step, {
             silent: silentThinkers.has(modelStore.activeModelId ?? ''),
+            done: step.done,
+            aboutTools: aboutTools(cleanCompletionParams.tools, message.text),
           }),
       });
 

@@ -85,6 +85,46 @@ describe('ThreadController', () => {
     controller.dispose();
   });
 
+  it('shows an answer that was corrected after it was finished', async () => {
+    const ports = setup();
+    const {controller, sent} = await start(ports, 'Write a birthday message');
+    frames(5000);
+    expect(controller.getSnapshot().rows[1].stream).toBeDefined();
+    const chat = ports.chat as unknown as {
+      update(id: string, message: string, change: object): void;
+      emit(): void;
+    };
+    chat.update(sent.conversationId, sent.assistantMessageId, {
+      text: 'In plain words.',
+    });
+    chat.emit();
+    const row = controller.getSnapshot().rows[1];
+    expect(row.message.text).toBe('In plain words.');
+    expect(row.stream).toBeUndefined();
+    expect(streams[0].disposed).toBe(true);
+    controller.dispose();
+  });
+
+  it('names the file an answer is waiting for', async () => {
+    const ports = setup();
+    const name = 'lease.pdf';
+    const sent = await ports.chat.send(null, {
+      text: 'What is the rent?',
+      attachments: [
+        {id: 'a', kind: 'file', name, uri: 'file:///lease.pdf'} as never,
+      ],
+    });
+    const controller = new ThreadController(ports.chat, sent.conversationId);
+    controller.attach();
+    const rows = controller.getSnapshot().rows;
+    expect(rows[rows.length - 1]).toMatchObject({live: true, reads: name});
+    expect(rows[0].reads).toBeUndefined();
+    const plain = await start(ports, 'Hello');
+    expect(plain.controller.getSnapshot().rows.every(row => !row.reads)).toBe(
+      true,
+    );
+  });
+
   it('does not rebuild rows for tokens', async () => {
     const ports = setup(200);
     const {controller} = await start(ports, 'Explain transformers');

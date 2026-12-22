@@ -12,7 +12,12 @@ import {
   transcribeAudioFile,
   transcribePcm,
 } from '../stt/fileTranscriber';
-import {listeningLocale, matchLocale, whisperLanguage} from '../stt/language';
+import {
+  languageOfTexts,
+  listeningLocale,
+  matchLocale,
+  whisperLanguage,
+} from '../stt/language';
 import {selectStt, whisperTierFor, type SttFacts} from '../stt/select';
 import {SystemSttAdapter} from '../stt/systemAdapter';
 import {
@@ -116,6 +121,53 @@ describe('language handling', () => {
     expect(
       listeningLocale({setting: 'ja', deviceLocales: ['en-US']}, supported),
     ).toBeUndefined();
+  });
+});
+
+describe('auto language on a phone set to another language', () => {
+  // Apple's list starts with en-AE, en-AU…; a bare "en" must be en-US.
+  const apple = ['en-AE', 'en-AU', 'en-GB', 'en-US', 'es-ES', 'es-MX', 'es-US'];
+
+  it('listens in the language the user last used, not the phone', () => {
+    expect(
+      listeningLocale({setting: 'auto', deviceLocales: ['es-AR']}, apple),
+    ).toBe('es-ES');
+    expect(
+      listeningLocale(
+        {setting: 'auto', deviceLocales: ['es-AR'], detected: 'en'},
+        apple,
+      ),
+    ).toBe('en-US');
+    // An explicit setting still wins over the hint.
+    expect(
+      listeningLocale(
+        {setting: 'es-MX', deviceLocales: ['es-AR'], detected: 'en'},
+        apple,
+      ),
+    ).toBe('es-MX');
+    expect(matchLocale('en', apple)).toBe('en-US');
+    expect(matchLocale('es', apple)).toBe('es-ES');
+  });
+
+  it("reads the language of the user's own recent words", () => {
+    // What Apple's Spanish recogniser made of English speech.
+    expect(
+      languageOfTexts([
+        'Mean Excel file that, uh, basically, uh, keeps track of my sleep',
+      ]),
+    ).toBe('en');
+    expect(languageOfTexts(['Can find news of today'])).toBe('en');
+    // The newest clear message decides.
+    expect(
+      languageOfTexts([
+        '¿Cuál es la mejor forma de aprender?',
+        'What is the best way to learn?',
+      ]),
+    ).toBe('es');
+    // Too short alone: the earlier messages help.
+    expect(languageOfTexts(['ok', 'What is the capital of France'])).toBe('en');
+    expect(languageOfTexts(['ok', ''])).toBeUndefined();
+    expect(languageOfTexts([])).toBeUndefined();
   });
 });
 

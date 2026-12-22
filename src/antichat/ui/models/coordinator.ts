@@ -145,9 +145,36 @@ export class ModelCoordinator {
     return this.model.models.find(model => model.id === id);
   }
 
+  /**
+   * The smaller model on its way because the usual one, though installed, does
+   * not fit free memory: its download is the one to show, not "loading".
+   */
+  private standIn(): ModelView | undefined {
+    const {targetId, model} = this;
+    if (
+      targetId === null ||
+      model.activeModelId !== null ||
+      model.stateOf(targetId).status !== 'ready'
+    ) {
+      return undefined;
+    }
+    const fell = [...model.notices]
+      .reverse()
+      .find(
+        notice => notice.kind === 'load_fell_back' && notice.from === targetId,
+      );
+    const to =
+      fell?.kind === 'load_fell_back'
+        ? model.models.find(one => one.id === fell.to)
+        : undefined;
+    return to && !['not_installed', 'ready'].includes(to.state.status)
+      ? to
+      : undefined;
+  }
+
   /** What the first-run card shows right now. */
   status(): SetupStatus {
-    const target = this.target();
+    const target = this.standIn() ?? this.target();
     const active = this.model.activeModelId;
     const status = setupStatus({
       started: this.prefs.started,

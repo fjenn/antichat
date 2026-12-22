@@ -8,7 +8,8 @@
 import type {TalentEngine, TalentResult} from '../../../services/talents/types';
 import type {EmbedderProvider} from '../memory/embeddings/types';
 import type {ToolDefinition} from '../prompt/types';
-import type {FilesStore} from './FilesStore';
+import {citeRule, where} from './cite';
+import {newestVersions, type FilesStore} from './FilesStore';
 import type {FileBudget} from './limits';
 import {retrieveChunks} from './retrieval';
 import {SqlRejected, runSelect} from './sql';
@@ -114,17 +115,35 @@ export function createSearchFilesTool(options: FileToolsOptions): TalentEngine {
         chunks
           .map(chunk => {
             const file = byId.get(chunk.fileId)!;
-            const page =
-              chunk.pageStart === chunk.pageEnd
-                ? `${chunk.pageStart}`
-                : `${chunk.pageStart}-${chunk.pageEnd}`;
-            return `[${file.name}, p. ${page}]\n${chunk.text}`;
+            return `[${file.name}, ${where(file, chunk.pageStart, chunk.pageEnd)}]\n${chunk.text}`;
           })
-          .join('\n\n') + '\n\nCite the page you used, like (p. 12).',
+          .join('\n\n') + `\n\n${citeRule(files)}`,
       );
     },
   };
 }
+
+/** Column letters and headers of a sheet as the names the table has. */
+const byName = (sql: string, columns: string[]): string =>
+  columns
+    .filter(name => name.includes('_'))
+    .reduce(
+      // "Per day" as the header says it; the table has per_day.
+      (text, name) =>
+        text.replace(
+          new RegExp(
+            `["\`\\[]?\\b${name.split('_').filter(Boolean).join('[^\\p{L}\\p{N}]{1,3}')}\\b["\`\\]]?`,
+            'giu',
+          ),
+          `"${name}"`,
+        ),
+      sql,
+    )
+    .replace(/'[^']*'|"[^"]*"|\b[A-Z]\b/g, part => {
+      const name =
+        part.length === 1 ? columns[part.charCodeAt(0) - 65] : undefined;
+      return name ? `"${name}"` : part;
+    });
 
 export function createSqlQueryTool(options: FileToolsOptions): TalentEngine {
   return {
@@ -138,17 +157,39 @@ export function createSqlQueryTool(options: FileToolsOptions): TalentEngine {
       const files = await options.store.list(
         options.currentSessionId() ?? null,
       );
-      const tables = await options.store.tables(files.map(file => file.id));
+      // An older version has a table of the same name, with the old figures.
+      const tables = await options.store.tables(
+        newestVersions(files).map(file => file.id),
+      );
       if (tables.length === 0) {
         return text('This chat has no spreadsheet tables.');
       }
       try {
-        const result = await runSelect(
-          options.store.db,
-          sql,
-          tables,
-          options.budget().sqlResultRows,
-        );
+        const run = (query: string) =>
+          runSelect(
+            options.store.db,
+            query,
+            tables,
+            options.budget().sqlResultRows,
+          );
+        const result = await run(sql).catch(error => {
+          // "SELECT MAX(D)": the model means the fourth column.
+          const asked = tables.filter(table =>
+            new RegExp(`\\b${table.name}\\b`, 'i').test(sql),
+          );
+          const named =
+            asked.length === 1 &&
+            /no such column|syntax error/i.test(String(error?.message ?? error))
+              ? byName(
+                  sql,
+                  asked[0].columns.map(column => column.name),
+                )
+              : sql;
+          if (named === sql) {
+            throw error;
+          }
+          return run(named);
+        });
         options.onSql?.({sql, ok: true, text: result.text});
         return text(
           `${result.text}\n\nThis is the exact result. Give the user the figure as it is.`,
@@ -165,7 +206,9 @@ export function createSqlQueryTool(options: FileToolsOptions): TalentEngine {
               table =>
                 `${table.name}(${table.columns.map(c => c.name).join(', ')})`,
             )
-            .join('; ')}. Correct the query and call sql_query again.`,
+            .join(
+              '; ',
+            )}. Use these column names, never cells like B2: SELECT SUM(amount) FROM sales WHERE region = 'North'. Correct the query and call sql_query again.`,
         );
       }
     },

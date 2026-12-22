@@ -188,6 +188,27 @@ function parseBody(body: string): {name: string; args: unknown} | null {
   return null;
 }
 
+/**
+ * Gemma E2B at times answers with the bare insides of a file tool and nothing
+ * else: `sql_query: SELECT …` or `{"action":"rewrite","text":"…"}`.
+ */
+function plainFileCall(
+  text: string,
+  known: readonly string[],
+): ToolCall | null {
+  const sql = /^\W*sql_query\W*(SELECT\s[\s\S]+?)[`\s]*$/i.exec(text);
+  if (sql && known.includes('sql_query')) {
+    return call('sql_query', {sql: sql[1]});
+  }
+  if (known.includes('edit_file') && /^\s*\{\s*"action"\s*:/.test(text)) {
+    const edit = parseArguments(firstJsonObject(text) ?? '');
+    return edit.ok && typeof edit.value.action === 'string'
+      ? call('edit_file', {edits: [edit.value]})
+      : null;
+  }
+  return null;
+}
+
 /** Any call markup at all? Cheap test before the full parse. */
 export function hasToolCallMarkup(text: string): boolean {
   return /<tool_call|<\|tool_call|<function=|<\|tool_call_start\|>|\[TOOL_CALLS?\]|<start_function_call>/i.test(
@@ -317,6 +338,14 @@ export function parseToolCallsFromText(
     ) {
       calls.push(call(line[1], parsePythonArgs(line[2])));
       text = text.replace(line[0], ' ');
+    }
+  }
+
+  if (calls.length === 0) {
+    const plain = plainFileCall(text, known);
+    if (plain) {
+      calls.push(plain);
+      text = '';
     }
   }
 

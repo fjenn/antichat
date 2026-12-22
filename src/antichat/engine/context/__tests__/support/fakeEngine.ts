@@ -130,7 +130,7 @@ export function createFakeEngine(): FakeEngine {
         content = fakeSummary(messages);
       } else if (
         systemText === TITLE_SYSTEM_PROMPT ||
-        lastText === TITLE_INLINE_INSTRUCTION
+        lastText.startsWith(TITLE_INLINE_INSTRUCTION)
       ) {
         kind = 'title';
         content = engine.titleFor?.(messages) ?? 'Scripted Chat Title';

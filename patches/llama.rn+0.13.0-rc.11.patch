@@ -1129,3 +1129,35 @@ index e0b4164..18b0e5c 100644
  #ifdef GGML_OPENCL_EMBED_KERNELS
          const std::string kernel_src {
              #include "gemm_noshuffle_iq2_xxs_q8_1_dp4a.cl.h"
+diff --git a/node_modules/llama.rn/cpp/jsi/JSIParams.cpp b/node_modules/llama.rn/cpp/jsi/JSIParams.cpp
+--- a/node_modules/llama.rn/cpp/jsi/JSIParams.cpp
++++ b/node_modules/llama.rn/cpp/jsi/JSIParams.cpp
+@@ -547,6 +547,28 @@
+         }
+ 
+         sparams.grammar_lazy = getPropertyAsBool(params, "grammar_lazy", false);
++
++        // A required tool call: the grammar of the chat template starts with the
++        // assistant header, which is already in the prompt. Only a TOOL_CALLS
++        // grammar is advanced past it; as a USER grammar the model had to write
++        // "assistant" again instead of the call.
++        if (!sparams.grammar_lazy && !sparams.grammar.empty() &&
++            sparams.grammar.type == COMMON_GRAMMAR_TYPE_USER &&
++            getPropertyAsString(params, "tool_choice") == "required") {
++            sparams.grammar.type = COMMON_GRAMMAR_TYPE_TOOL_CALLS;
++            // Some templates allow any text before the call ("until-N"): a small
++            // model then explains itself instead of calling.
++            auto& rules = sparams.grammar.grammar;
++            const size_t root = rules.find("\nroot ::= ");
++            const size_t call = root == std::string::npos
++                ? root : rules.find(" space tool-call-root", root);
++            const size_t text = call == std::string::npos
++                ? call : rules.rfind(" until-", call);
++            if (text != std::string::npos && text > root && rules.find('\n', root + 1) > call &&
++                rules.find(' ', text + 1) == call) {
++                rules.erase(text, call - text);
++            }
++        }
+ 
+         if (const json* preserved = findProperty(params, "preserved_tokens"); preserved && preserved->is_array()) {
+             for (const auto& token : *preserved) {

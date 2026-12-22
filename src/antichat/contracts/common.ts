@@ -37,6 +37,8 @@ export interface PortError {
     | 'failed';
   retryable: boolean;
   detail?: string;
+  /** Figures the wording needs (a limit, a size). */
+  params?: Record<string, number | string>;
 }
 
 /** Minimal listener set every fake and adapter can reuse. */

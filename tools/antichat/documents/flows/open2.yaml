@@ -1,0 +1,6 @@
+appId: ${APP}
+---
+- tapOn:
+    id: "made-file-open"
+    index: 1
+- waitForAnimationToEnd

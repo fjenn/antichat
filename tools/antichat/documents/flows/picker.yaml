@@ -1,0 +1,5 @@
+appId: ${APP}
+---
+- tapOn:
+    point: "40%,34%"
+- waitForAnimationToEnd

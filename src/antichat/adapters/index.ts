@@ -31,6 +31,8 @@ const REAL: {[Name in PortName]?: () => Ports[Name]} = {
   connectivity: () => require('./connectivity').connectivity,
   // M11, dictation only: the engine is built on the first microphone tap.
   voice: () => require('./voice').voicePort(),
+  // M10: attached files; the engine behind it is installed at start-up.
+  files: () => require('./files').filesPort(),
   // The + sheet's web search switch; the engine picks every other tool.
   tools: () =>
     require('./tools').toolsPort(require('./connectivity').connectivity),

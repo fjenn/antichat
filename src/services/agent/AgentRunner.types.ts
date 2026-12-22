@@ -124,8 +124,21 @@ export interface AgentRunOptions {
    * Gets the names offered so far; returns the definitions to add.
    */
   moreTools?: (offered: string[]) => ToolDefinition[];
+  /**
+   * ANTICHAT: sees the arguments of a call while they stream, how many
+   * chunks came so far and the messages this run added; returns the call to run when writing must end here.
+   */
+  watchCall?: (
+    call: {name: string; arguments: string},
+    chunks: number,
+    added: unknown[],
+  ) => {name: string; arguments: string} | null;
+  /** ANTICHAT: these results show that another call will not help. */
+  isStuck?: (outcomes: AgentToolOutcome[]) => boolean;
   watchStep?: (step: {
     content: string;
     reasoning: string;
-  }) => 'cut' | 'stop' | null;
+    /** The whole step, after it ended without a call. */
+    done?: boolean;
+  }) => 'cut' | 'stop' | 'call' | null;
 }

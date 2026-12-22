@@ -124,10 +124,17 @@ export interface TurnOptions {
 
 /** Names that change something for the user: saying "done" needs a call. */
 const WRITE_TOOL =
-  /(?:^|_)(?:send|create|add|set|schedule|book|delete|remove|update|write|post|reply|cancel|move|save)(?:_|$)/i;
+  /(?:^|_)(?:send|create|add|set|schedule|book|delete|remove|update|write|post|reply|cancel|move|save|edit)(?:_|$)/i;
 
 const CLAIMS_ACTION =
   /\b(?:i(?:'ve| have)(?: just| now| successfully| already)? (?:sent|scheduled|created|added|booked|set(?: up)?|saved|deleted|removed|updated|cancell?ed|moved|posted)|(?:has|have) been (?:successfully )?(?:sent|scheduled|created|added|booked|set|saved|deleted|removed|updated|cancell?ed)|(?:is|are) now (?:scheduled|booked|set|on your calendar|in your calendar)|ich habe .{0,40}(?:gesendet|geschickt|erstellt|eingetragen|hinzugefügt|gelöscht|gespeichert)|he (?:enviado|creado|añadido|programado)|j'ai (?:envoyé|créé|ajouté|programmé))\b/i;
+
+/** "I will now update the document.", and then the turn ends. */
+const PROMISES_ACTION =
+  /(?:^|[.!]\s+)(?:(?:now )?i(?:'ll| will| am going to|'m going to)(?: now)?|let me(?: now)?) (?:update|create|make|add|put|write|save|generate|edit|change|prepare|send|schedule|book)\b[^.?!]*[.!]?\s*$/i;
+
+const PROMISE_NUDGE =
+  '[System Notice] You said you will do it now, but no tool was called, so nothing has happened yet. Call the tool now with the right arguments; if it cannot be done, tell the user it was not done.';
 
 const ACTION_NUDGE =
   '[System Notice] You wrote that it is done, but no tool was called, so nothing has happened yet. Call the tool now with the right arguments; if it cannot be done, tell the user it was not done.';
@@ -413,14 +420,17 @@ export async function runToolTurn(options: TurnOptions): Promise<TurnResult> {
         mayCall &&
         !flags.actionNudge &&
         !disabled.has('actionNudge') &&
-        CLAIMS_ACTION.test(answer) &&
+        (CLAIMS_ACTION.test(answer) || PROMISES_ACTION.test(answer)) &&
         offered.some(tool => WRITE_TOOL.test(tool.name)) &&
         !calls.some(call => WRITE_TOOL.test(call.name) && call.status === 'ok')
       ) {
         flags.actionNudge = true;
         messages.push(
           {role: 'assistant', content: answer},
-          {role: 'user', content: ACTION_NUDGE},
+          {
+            role: 'user',
+            content: CLAIMS_ACTION.test(answer) ? ACTION_NUDGE : PROMISE_NUDGE,
+          },
         );
         continue;
       }

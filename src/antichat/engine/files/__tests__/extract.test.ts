@@ -205,3 +205,37 @@ describe('chunkDocument', () => {
     expect(chunks[1].text).toContain(tail);
   });
 });
+
+describe('a table as SQL counts it', () => {
+  const {countable} = require('../extract/csv');
+
+  it('leaves out a last row that is the sum of the others', () => {
+    const items = [
+      ['Apple', 1.5],
+      ['Banana', 0.75],
+    ];
+    expect(countable([...items, ['Total', 2.25]])).toEqual(items);
+    // Something else than the sum, or no total by name: a row like any other.
+    expect(countable([...items, ['Total', 9]])).toHaveLength(3);
+    expect(countable([...items, ['Total Gym', 2.25]])).toHaveLength(3);
+    expect(countable([...items, ['Cherry', 2.25]])).toHaveLength(3);
+  });
+
+  it('reads amounts with their currency, when it is the same one', () => {
+    expect(
+      countable([
+        ['Coffee', '7,80 €'],
+        ['Juice', '1.004,50 €'],
+        ['Total', '1.012,30 €'],
+      ]),
+    ).toEqual([
+      ['Coffee', 7.8],
+      ['Juice', 1004.5],
+    ]);
+    const mixed = [
+      ['Coffee', '7.80 €'],
+      ['Juice', '$4.50'],
+    ];
+    expect(countable(mixed)).toEqual(mixed);
+  });
+});

@@ -1,0 +1,5 @@
+appId: ${APP}
+---
+- tapOn: "${NAME}"
+- waitForAnimationToEnd:
+    timeout: 4000

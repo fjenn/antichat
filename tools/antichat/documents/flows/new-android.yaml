@@ -1,0 +1,12 @@
+# A fresh start the way a person does it: home first. A force-stop in front
+# counts as a crash and the app then steps the model down.
+appId: ${APP}
+---
+- pressKey: home
+- waitForAnimationToEnd
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+        id: "composer-input"
+    timeout: 60000

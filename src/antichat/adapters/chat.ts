@@ -31,6 +31,7 @@ import type {
   Starter,
 } from '../contracts/chat';
 import {Emitter, type PortError, type Unsubscribe} from '../contracts/common';
+import {currentUri} from '../engine/files/native';
 import {
   balanceStepThink,
   cleanModelOutput,
@@ -52,11 +53,14 @@ export const META = {
   modelId: 'antichatModelId',
   /** Error code of a row this adapter wrote itself. */
   error: 'antichatError',
+  /** The files sent with a message of the user (`AttachmentRef[]`). */
+  files: 'antichatFiles',
 } as const;
 
 export interface OutgoingMessage {
   text: string;
   imageUris?: string[];
+  metadata?: Record<string, unknown>;
 }
 
 export type ModelReadiness = 'ready' | 'none' | 'failed';
@@ -320,10 +324,7 @@ export class UpstreamChat extends Emitter implements ChatPort {
         // built (a new chat has no id yet, hence the shared slot).
         setChip(conversationId ?? undefined, 'search', true);
       }
-      return this.dispatch(
-        {text: input.text, imageUris: imageUrisOf(input)},
-        input,
-      );
+      return this.dispatch(outgoing(input.text, input.attachments), input);
     });
   }
 
@@ -367,15 +368,7 @@ export class UpstreamChat extends Emitter implements ChatPort {
     // conversation store recognises the same question and files the new
     // answer as a version of the old one.
     await this.upstream.removeFrom(prompt.id, true);
-    return this.dispatch(
-      {
-        text: prompt.text,
-        imageUris: prompt.attachments
-          ?.filter(attachment => attachment.kind === 'image')
-          .map(attachment => attachment.uri),
-      },
-      options,
-    );
+    return this.dispatch(outgoing(prompt.text, prompt.attachments), options);
   }
 
   async edit(
@@ -398,14 +391,16 @@ export class UpstreamChat extends Emitter implements ChatPort {
     this.clearFollowUps();
     await this.open(conversationId);
     const views = this.mapSession(conversationId).views;
-    if (
-      !views.some(view => view.id === userMessageId && view.role === 'user')
-    ) {
+    const original = views.find(
+      view => view.id === userMessageId && view.role === 'user',
+    );
+    if (!original) {
       throw new Error(`No message ${userMessageId} to edit`);
     }
     await this.upstream.removeFrom(userMessageId, true);
     return this.dispatch(
-      {text: input.text, imageUris: imageUrisOf(input)},
+      // New words for the same question: what was attached to it stays.
+      outgoing(input.text, input.attachments ?? original.attachments),
       input,
     );
   }
@@ -941,7 +936,8 @@ export class UpstreamChat extends Emitter implements ChatPort {
       return `t|${text.length}:${tail(text)}|${metadata[META.feedback] ?? ''}|${versionKey}`;
     }
     const images = (row as MessageType.Text).imageUris ?? [];
-    return `u|${text.length}:${tail(text)}|${images.join(',')}|${versionKey}`;
+    const sent = filesOf(metadata).map(file => file.id);
+    return `u|${text.length}:${tail(text)}|${images.join(',')}${sent.join(',')}|${versionKey}`;
   }
 
   private viewOf(
@@ -994,12 +990,14 @@ export class UpstreamChat extends Emitter implements ChatPort {
       };
     }
     const images = (row as MessageType.Text).imageUris ?? [];
+    const sent = filesOf(metadata);
     return {
       ...base,
       role: 'user',
       text,
       status: 'complete',
-      ...(images.length > 0
+      ...(sent.length > 0 ? {attachments: sent} : null),
+      ...(sent.length === 0 && images.length > 0
         ? {
             attachments: images.map((uri, index) => ({
               id: `${row.id}:image:${index}`,
@@ -1145,12 +1143,38 @@ export class UpstreamChat extends Emitter implements ChatPort {
   }
 }
 
-function imageUrisOf(input: SendOptions): string[] | undefined {
-  const uris = (input.attachments ?? [])
-    .filter(attachment => attachment.kind === 'image')
-    .map(attachment => attachment.uri);
-  return uris.length > 0 ? uris : undefined;
+/** The files a message of the user was sent with. */
+function filesOf(
+  metadata: Record<string, unknown>,
+): NonNullable<SendInput['attachments']> {
+  const files = metadata[META.files];
+  return Array.isArray(files)
+    ? files.map(file => ({...file, uri: currentUri(file.uri)}))
+    : [];
 }
+
+/**
+ * The message as upstream takes it. Files kept by the files engine travel as
+ * metadata (the engine adds their content to the request itself); any other
+ * image goes the upstream way. Without attachments: exactly the text.
+ */
+function outgoing(
+  text: string,
+  attachments: SendInput['attachments'],
+): OutgoingMessage {
+  const kept = (attachments ?? []).filter(isKept);
+  const uris = (attachments ?? [])
+    .filter(item => item.kind === 'image' && !isKept(item))
+    .map(item => item.uri);
+  return {
+    text,
+    ...(uris.length > 0 ? {imageUris: uris} : null),
+    ...(kept.length > 0 ? {metadata: {[META.files]: kept}} : null),
+  };
+}
+
+const isKept = (item: {uri: string}): boolean =>
+  item.uri.includes('/antichat-files/');
 
 // --------------------------------------------------------- the real wiring
 
@@ -1346,6 +1370,7 @@ function createUpstream(): ChatUpstream {
           ...(message.imageUris?.length
             ? {imageUris: message.imageUris}
             : null),
+          ...(message.metadata ? {metadata: message.metadata} : null),
         },
         {onTurnCreated},
       );
@@ -1366,7 +1391,11 @@ function createUpstream(): ChatUpstream {
         type: 'text',
         text: message.text,
         ...(message.imageUris?.length ? {imageUris: message.imageUris} : null),
-        metadata: {copyable: true, multimodal: !!message.imageUris?.length},
+        metadata: {
+          copyable: true,
+          multimodal: !!message.imageUris?.length,
+          ...message.metadata,
+        },
       };
       await chatSessionStore.addMessageToCurrentSession(row);
       return row.id;

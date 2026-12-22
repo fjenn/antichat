@@ -7,6 +7,7 @@ import {loadShellChoice, registerDevMenu, type ShellChoice} from './flags';
 import {preferences} from './preferences';
 import {sendLaunchReport} from './diagnostics';
 import {runSelfTestIfAsked} from './selftest';
+import {startUsageCount} from './usage';
 
 export interface AntiChatGateProps {
   /** Upstream's root, shown only when a debug build asks for it. */
@@ -31,6 +32,7 @@ export const AntiChatGate = observer(function Gate({
   useEffect(() => {
     registerDevMenu();
     sendLaunchReport();
+    startUsageCount();
     runSelfTestIfAsked();
     loadShellChoice()
       .then(setChoice)

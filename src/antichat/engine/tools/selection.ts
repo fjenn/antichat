@@ -43,6 +43,8 @@ import {
   consumeOneShotChips,
   type ChipId,
 } from './chips';
+import {asksForFile, asksForPage} from '../documents/intent';
+import {meansApp} from '../mcp/apps';
 import {hasForgetCue, hasMemoryCue} from '../memory/extraction';
 import {OFFLINE_CHAT_NOTE, allowedOffline} from '../offline';
 import {OFFLINE_NOTE, isOnline} from './connectivity';
@@ -50,6 +52,7 @@ import {locationSwitch} from './locationSwitch';
 import {webSearchSwitch, webToolAllowed} from './webSwitch';
 
 const LOCATION_TOOL = 'get_location';
+const CONNECT_APP = 'connect_app';
 import {executeGuarded} from './execute';
 import {LOOP_POLICY, LoopGuard} from './loopGuard';
 import {RepairState} from './repair';
@@ -284,6 +287,8 @@ export interface ToolSelectionOptions {
   dateTable?: boolean;
   /** Attachment on the newest message (the gate then leaves search to the model). */
   hasAttachment?: (context: RequestContext) => boolean;
+  /** The request offers file tools: "write a letter as a PDF" needs them. */
+  hasFileTools?: (context: RequestContext) => boolean;
 }
 
 const GENERIC_NAME_WORDS = new Set([
@@ -504,6 +509,11 @@ export function createToolSelectionProvider(
     if (sticky.length > 0) {
       activateTools(session.id, sticky);
     }
+    // "A PowerPoint from these notes" is no reason to connect Notion.
+    const fileOnly =
+      asksForFile(context.userText) &&
+      !meansApp(context.userText) &&
+      !!options.hasFileTools?.(context);
     const selection = selectTools({
       catalog: catalog
         .all()
@@ -512,6 +522,7 @@ export function createToolSelectionProvider(
             (tool.name !== LOCATION_TOOL ||
               locationSwitch.offered(session.id)) &&
             webToolAllowed(tool.name) &&
+            (tool.name !== CONNECT_APP || !fileOnly) &&
             (!session.offline || allowedOffline(tool.name, () => tool.kind)),
         ),
       baseTools: context.tools.filter(tool =>
@@ -529,6 +540,8 @@ export function createToolSelectionProvider(
       knowledgeCutoff: knowledgeCutoffFor(runtime.modelName),
       hasAttachment: options.hasAttachment?.(context),
       otherToolMatches:
+        // "A website for my bakery" is written, not looked up.
+        (fileOnly && asksForPage(context.userText)) ||
         namesOtherTool(
           context.userText,
           selection.names
@@ -544,6 +557,13 @@ export function createToolSelectionProvider(
             .filter((tool): tool is AntichatTool => !!tool),
         ).length > 0,
     });
+    if (
+      verdict.decision === 'none' &&
+      !verdict.abstainAll &&
+      options.hasFileTools?.(context)
+    ) {
+      verdict = {decision: 'auto', reason: 'default'};
+    }
     if (!webSearchSwitch.allowed) {
       // Settings > Advanced: web search is off app-wide. The web tools are
       // out of the catalogue above; nothing is searched by force either.

@@ -42,3 +42,19 @@ describe('chat formatting', () => {
     expect(isLoadableImage('fake://photo/1')).toBe(false);
   });
 });
+
+it('gives a table under a line of text its empty line', () => {
+  const {spacedTables} = require('../format');
+  const table = '| Fruit | Price |\n|---|---|\n| Apple | 0.50 |';
+  expect(spacedTables(`In it:\n${table}\nDone`)).toBe(
+    `In it:\n\n${table}\nDone`,
+  );
+  for (const same of [
+    table,
+    `In it:\n\n${table}`,
+    'a | b is or',
+    `\`\`\`\nIn it:\n${table}\n\`\`\``,
+  ]) {
+    expect(spacedTables(same)).toBe(same);
+  }
+});

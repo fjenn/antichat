@@ -191,3 +191,21 @@ export function directConnectRequest(
   }
   return resolveApp(words.join(' '), directory);
 }
+
+/**
+ * "Make a PowerPoint from these notes", "a calendar in Excel": in a request
+ * for a file, the kind of an app ("notes") is what the file is about. The
+ * app itself is meant when it is named, or with "my emails".
+ */
+export function meansApp(text: string): boolean {
+  const words = ` ${normalizeText(text)} `;
+  return KNOWN_APPS.some(
+    app =>
+      app.names.some(name => words.includes(` ${name} `)) ||
+      app.kinds.some(
+        kind =>
+          kind !== 'notes' &&
+          new RegExp(` (?:my|our) (?:\\S+ )?${kind} `).test(words),
+      ),
+  );
+}

@@ -78,3 +78,16 @@ export function flowMarkdown(markdown: string): string {
   }
   return out.join('\n');
 }
+
+/**
+ * A table right under a line of text is drawn as a table, not as "| a | b |":
+ * small models leave out the empty line before it.
+ */
+export function spacedTables(markdown: string): string {
+  return markdown.includes('|') && !/^\s*(?:```|~~~)/m.test(markdown)
+    ? markdown.replace(
+        /^(?!\s*\|)(?!\s*$)(.+)\n(?=[ \t]{0,3}\|.*\|[ \t]*\n[ \t]{0,3}\|[ \t:|-]*-[ \t:|-]*\|[ \t]*(?:\n|$))/gm,
+        '$1\n\n',
+      )
+    : markdown;
+}

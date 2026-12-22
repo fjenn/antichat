@@ -77,6 +77,30 @@ export function createEvalEngine(
       if (body.tools && body.parallel_tool_calls === undefined) {
         body.parallel_tool_calls = true;
       }
+      if (body.tool_choice === 'required') {
+        // The phone's engine is patched to start with the call; this server
+        // still lets a model chat first. Draw again until it does not.
+        const seed = Number(body.seed ?? 1);
+        for (let draw = 0; draw < 24; draw++) {
+          body.seed = seed + draw * 1000;
+          const start = await postJson(port, '/v1/chat/completions', {
+            ...body,
+            max_tokens: 12,
+          }).catch(() => null);
+          if (!start?.choices?.[0]?.message?.content?.trim()) {
+            break;
+          }
+          if (draw === 23 && defaults.repeat_penalty === undefined) {
+            // It never starts with one: the first words are put in its mouth,
+            // as the phone's grammar does (Qwen's way of writing a call).
+            const forced = await startedCall(port, body);
+            if (forced) {
+              engine.calls += 1;
+              return forced;
+            }
+          }
+        }
+      }
       const response = await postJson(port, '/v1/chat/completions', body);
       const choice = response.choices?.[0] ?? {};
       const message = choice.message ?? {};
@@ -99,6 +123,50 @@ export function createEvalEngine(
     async stopCompletion() {},
   };
   return engine;
+}
+
+const OPENING = '<tool_call>\n<function=';
+
+async function startedCall(
+  port: number,
+  body: Record<string, unknown>,
+): Promise<CompletionResult | null> {
+  const response = await postJson(port, '/v1/chat/completions', {
+    ...body,
+    tool_choice: 'none',
+    messages: [
+      ...(body.messages as object[]),
+      {role: 'assistant', content: OPENING},
+    ],
+  }).catch(() => null);
+  const text = String(response?.choices?.[0]?.message?.content ?? '');
+  const full = text.startsWith('<tool_call>') ? text : OPENING + text;
+  const name = /<function=([a-z_]+)>/.exec(full)?.[1];
+  if (!name) {
+    return null;
+  }
+  const args = Object.fromEntries(
+    [
+      ...full.matchAll(/<parameter=([a-z_]+)>\n?([\s\S]*?)\n?<\/parameter>/g),
+    ].map(([, key, value]) => {
+      try {
+        return [key, JSON.parse(value)];
+      } catch {
+        return [key, value];
+      }
+    }),
+  );
+  return {
+    text: '',
+    content: '',
+    tool_calls: [
+      {
+        id: 'started',
+        type: 'function',
+        function: {name, arguments: JSON.stringify(args)},
+      },
+    ],
+  } as unknown as CompletionResult;
 }
 
 /** Run `task` over `items` with at most `size` in flight. */

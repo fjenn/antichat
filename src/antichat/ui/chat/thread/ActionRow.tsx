@@ -7,8 +7,14 @@ import {StyleSheet} from 'react-native-unistyles';
 import {getPorts, usePort} from '../../../adapters';
 import type {ChatMessageView} from '../../../contracts';
 import {useT} from '../../../locales';
-import {ContextMenu, Icon, haptics, type IconName} from '../../primitives';
-import {useThreadActions} from './actions';
+import {
+  ContextMenu,
+  Icon,
+  haptics,
+  type IconName,
+  type MenuItem,
+} from '../../primitives';
+import {useThreadActions, type SaveFormat} from './actions';
 import {VersionSwitcher} from './VersionSwitcher';
 
 const COPIED_MS = 1600;
@@ -51,6 +57,31 @@ function ActionButton({
     </Pressable>
   );
 }
+
+/** An answer worth keeping can become a file; a table also a spreadsheet. */
+const saveAsItems = (text: string, t: ReturnType<typeof useT>): MenuItem[] =>
+  text.trim().length < 40
+    ? []
+    : [
+        {
+          id: 'saveAs',
+          title: t('files.saveAs'),
+          inline: true,
+          children: [
+            {id: 'docx', title: t('files.asWord'), icon: 'document'},
+            {id: 'pdf', title: t('files.asPdf'), icon: 'document'},
+            ...(/^\s*\|.+\|\s*$/m.test(text)
+              ? [
+                  {
+                    id: 'xlsx',
+                    title: t('files.asSheet'),
+                    icon: 'table' as const,
+                  },
+                ]
+              : []),
+          ] as MenuItem[],
+        },
+      ];
 
 export interface ActionRowProps {
   message: ChatMessageView;
@@ -151,11 +182,14 @@ export const ActionRow = memo(function Actions({
         items={[
           {id: 'branch', title: t('thread.branch'), icon: 'branch'},
           {id: 'select', title: t('thread.selectText'), icon: 'selectText'},
+          ...(V1.attachments ? saveAsItems(message.text, t) : []),
         ]}
         onSelect={id =>
           id === 'branch'
             ? actions.branch(message)
-            : actions.selectText(message)
+            : id === 'select'
+              ? actions.selectText(message)
+              : actions.saveAs(message, id as SaveFormat)
         }>
         <View
           testID="answer-more"

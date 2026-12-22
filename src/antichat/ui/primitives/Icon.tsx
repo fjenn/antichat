@@ -10,6 +10,8 @@ export interface IconProps {
   size?: number;
   color?: ColorToken;
   strokeWidth?: number;
+  /** A fixed colour, for glyphs on a coloured badge (file types). */
+  tint?: string;
 }
 
 const MIRROR = {transform: [{scaleX: -1}]} as const;
@@ -20,11 +22,16 @@ export function Icon({
   size = 22,
   color = 'textPrimary',
   strokeWidth = 2,
+  tint,
 }: IconProps) {
   const {theme} = useUnistyles();
   const Glyph = glyphs[name];
   const glyph = (
-    <Glyph size={size} color={theme.colors[color]} strokeWidth={strokeWidth} />
+    <Glyph
+      size={size}
+      color={tint ?? theme.colors[color]}
+      strokeWidth={strokeWidth}
+    />
   );
   if (I18nManager.isRTL && DIRECTIONAL.has(name)) {
     return (

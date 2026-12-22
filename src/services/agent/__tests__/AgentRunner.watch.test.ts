@@ -1,6 +1,7 @@
 import {runAgent} from '../AgentRunner';
 import type {AgentEvent} from '../AgentRunner.types';
 import type {CompletionEngine} from '../../../utils/completionTypes';
+import {aboutTools} from '../../../antichat/engine/documents/tidy';
 import {watchStep} from '../../../antichat/engine/prompt/hygiene/stepWatch';
 
 const tools = [
@@ -25,8 +26,10 @@ describe('runAgent ANTICHAT stops', () => {
       completion: jest.fn(async (params: any, onData: any) => {
         calls.push(params);
         if (calls.length === 1) {
-          for (let i = 0; i < 400; i++) {
-            onData?.({reasoning_content: 'Let me check the list again.\n'});
+          for (let i = 1; i < 400; i++) {
+            onData?.({
+              reasoning_content: 'Let me check the list again.\n'.repeat(i),
+            });
           }
           return {text: '', content: ''} as any;
         }
@@ -49,6 +52,116 @@ describe('runAgent ANTICHAT stops', () => {
     expect(calls[1].enable_thinking).toBe(false);
     expect(calls[1].tools).toBeUndefined();
     expect(events.some(e => e.type === 'run_finished')).toBe(true);
+  });
+
+  it('leaves a thought of a few hundred words alone', async () => {
+    const words = Array.from({length: 400}, (_, i) => `word${i} `);
+    const stopCompletion = jest.fn(async () => {});
+    const completion = jest.fn(async (_params: any, onData: any) => {
+      words.forEach((_word, i) =>
+        onData?.({reasoning_content: words.slice(0, i + 1).join('')}),
+      );
+      words.forEach((_word, i) =>
+        onData?.({content: words.slice(0, i + 1).join('')}),
+      );
+      return {text: words.join(''), content: words.join('')} as any;
+    });
+    await collect({
+      engine: {completion, stopCompletion},
+      initialParams: {messages: [{role: 'user', content: 'hi'}], tools} as any,
+      allowedTalentNames: ['connect_app'],
+      talentLookup: () => undefined,
+      messageId: 'm',
+      triggerMarkers: [],
+      watchStep: step => watchStep(step),
+    });
+    expect(stopCompletion).not.toHaveBeenCalled();
+    expect(completion).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the tools for a step that has to call one', async () => {
+    const calls: any[] = [];
+    const engine: CompletionEngine = {
+      completion: jest.fn(async (params: any, onData: any) => {
+        calls.push(params);
+        if (params.tools) {
+          for (let i = 1; i < 400; i++) {
+            onData?.({
+              reasoning_content: 'Let me check the list again.\n'.repeat(i),
+            });
+          }
+          return {text: '', content: ''} as any;
+        }
+        onData?.({content: 'Sorry.'});
+        return {text: 'Sorry.', content: 'Sorry.'} as any;
+      }),
+      stopCompletion: jest.fn(async () => {}),
+    };
+    await collect({
+      engine,
+      initialParams: {
+        messages: [{role: 'user', content: 'hi'}],
+        tools,
+        tool_choice: 'required',
+      } as any,
+      allowedTalentNames: ['connect_app'],
+      talentLookup: () => undefined,
+      messageId: 'm',
+      triggerMarkers: [],
+      watchStep: step => watchStep(step),
+    });
+    expect(calls.map(call => !!call.tools)).toEqual([true, true, true, false]);
+    expect(calls[1].tool_choice).toBe('required');
+    expect(calls[1].enable_thinking).toBe(false);
+  });
+
+  it('asks for the call itself when the model talks about its tool', async () => {
+    const calls: any[] = [];
+    const edit = [{type: 'function', function: {name: 'edit_file'}}];
+    const engine: CompletionEngine = {
+      completion: jest.fn(async (params: any, onData: any) => {
+        calls.push(params);
+        if (calls.length === 1) {
+          for (let i = 0; i < 60; i++) {
+            onData?.({content: 'I will use edit_file with a rewrite. '});
+          }
+          return {text: '', content: 'I will use edit_file.'} as any;
+        }
+        if (calls.length === 2) {
+          return {
+            text: '',
+            content: '',
+            tool_calls: [
+              {
+                id: 'c',
+                type: 'function',
+                function: {name: 'edit_file', arguments: '{}'},
+              },
+            ],
+          } as any;
+        }
+        return {text: 'Done.', content: 'Done.'} as any;
+      }),
+      stopCompletion: jest.fn(async () => {}),
+    };
+    await collect({
+      engine,
+      initialParams: {messages: [], tools: edit, tool_choice: 'auto'} as any,
+      allowedTalentNames: ['edit_file'],
+      talentLookup: () => ({
+        name: 'edit_file',
+        execute: async () => ({type: 'text', summary: 'Saved'}) as any,
+        toToolDefinition: () => ({}) as any,
+      }),
+      messageId: 'm',
+      triggerMarkers: [],
+      watchStep: step => watchStep(step, {aboutTools: aboutTools(edit)}),
+    });
+    expect(calls.map(call => call.tool_choice)).toEqual([
+      'auto',
+      'required',
+      'auto',
+    ]);
   });
 
   it('ends the run at a card for the user', async () => {
