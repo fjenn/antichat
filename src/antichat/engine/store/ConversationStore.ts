@@ -241,19 +241,30 @@ export class ConversationStore {
   syncAll(): Promise<void> {
     return this.write(async () => {
       const sessions = await this.upstream.listSessions();
-      const known = new Set(sessions.map(session => session.id));
       for (const session of sessions) {
         await this.syncInner(session.id, session);
       }
-      const metas = await this.db.all<{session_id: string}>(
-        'SELECT session_id FROM session_meta',
-      );
-      for (const meta of metas) {
-        if (!known.has(meta.session_id)) {
-          await this.dropSessionRows(meta.session_id);
-        }
-      }
+      await this.dropMissingSessions(sessions);
     });
+  }
+
+  /** Verify removals against upstream without reading any message bodies. */
+  syncDeletions(): Promise<void> {
+    return this.write(async () => {
+      await this.dropMissingSessions(await this.upstream.listSessions());
+    });
+  }
+
+  private async dropMissingSessions(sessions: UpSession[]): Promise<void> {
+    const known = new Set(sessions.map(session => session.id));
+    const metas = await this.db.all<{session_id: string}>(
+      'SELECT session_id FROM session_meta',
+    );
+    for (const meta of metas) {
+      if (!known.has(meta.session_id)) {
+        await this.dropSessionRows(meta.session_id);
+      }
+    }
   }
 
   /** Folds what upstream wrote for one chat into the tree. */
