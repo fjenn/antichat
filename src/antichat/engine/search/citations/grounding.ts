@@ -25,6 +25,7 @@
  * its sources (a German answer over English pages) only the numbers are
  * checked: the two share figures, not words or noun forms.
  */
+import {fold, mayContain, wordRegex} from '../../wordMatch';
 import {scoreLanguage} from '../query';
 import {codeSpans} from './markers';
 
@@ -384,9 +385,8 @@ export const normalizeText = (text: string): string =>
     .replace(/(?<=\d)[   ](?=\d{3}\b)/g, '');
 
 const containsWord = (word: string, text: string): boolean =>
-  new RegExp(`(?<![\\p{L}\\p{N}])${escape(word)}(?![\\p{L}\\p{N}])`, 'iu').test(
-    text,
-  );
+  mayContain(fold(text), word) &&
+  wordRegex(`(?<![\\p{L}\\p{N}])${escape(word)}(?![\\p{L}\\p{N}])`).test(text);
 
 const numberPattern = (value: string): string =>
   `(?<![\\d.,])${escape(value)}(?!\\d|[.,]\\d)`;
@@ -500,11 +500,18 @@ function withoutLabel(claim: string): string {
   return labelWords <= 4 && wordTokens(rest).length >= 4 ? rest : claim;
 }
 
-function anchorsOf(claim: string, long: boolean): string[] {
+interface Anchor {
+  source: string;
+  /** Text the passage must contain, for anchors that are a word. */
+  word: string;
+}
+
+function anchorsOf(claim: string, long: boolean): Anchor[] {
   const normalized = normalizeText(claim);
-  const anchors = (normalized.match(NUMBER) ?? []).map(value =>
-    numberPattern(value.replace(/[.,]+$/, '')),
-  );
+  const anchors = (normalized.match(NUMBER) ?? []).map(value => ({
+    source: numberPattern(value.replace(/[.,]+$/, '')),
+    word: '',
+  }));
   wordTokens(claim).forEach((token, index) => {
     const isName = index > 0 && /^\p{Lu}/u.test(token) && token.length >= 3;
     const isLong =
@@ -513,7 +520,8 @@ function anchorsOf(claim: string, long: boolean): string[] {
       !FUNCTION_WORDS.has(token.toLowerCase()) &&
       !QUALIFIERS.includes(token.toLowerCase());
     if (isName || isLong) {
-      anchors.push(`(?<![\\p{L}\\p{N}])${escape(token.toLowerCase())}`);
+      const word = token.toLowerCase();
+      anchors.push({source: `(?<![\\p{L}\\p{N}])${escape(word)}`, word});
     }
   });
   return anchors;
@@ -531,17 +539,26 @@ function nearAnchor(
     return forms.some(form => containsWord(form, passage));
   }
   for (const anchor of anchors) {
+    if (!mayContain(fold(passage), anchor.word)) {
+      continue;
+    }
     let pattern: RegExp;
     try {
-      pattern = new RegExp(anchor, 'giu');
+      pattern = wordRegex(anchor.source, 'giu');
     } catch {
       continue;
     }
-    for (const match of passage.matchAll(pattern)) {
-      const from = Math.max(0, match.index! - WINDOW);
+    // Not `matchAll`: it builds the regex again.
+    pattern.lastIndex = 0;
+    for (
+      let match = pattern.exec(passage);
+      match;
+      match = pattern.exec(passage)
+    ) {
+      const from = Math.max(0, match.index - WINDOW);
       const to = Math.min(
         passage.length,
-        match.index! + match[0].length + WINDOW,
+        match.index + match[0].length + WINDOW,
       );
       const segment = passage.slice(from, to);
       if (forms.some(form => containsWord(form, segment))) {

@@ -29,3 +29,14 @@ keeps. Milliseconds are this computer's, token counts are the phone's.
 
 Modes: `plain` (nothing runs after a reply), `followups`, `prime`.
 `ABORT=150` stops the reading ahead after 150 ms.
+
+## words: word lists checked against a message, on Hermes
+
+    HERMES=<hermes binary> ESBUILD=<esbuild> node tools/antichat/bench/run.mjs words
+
+The bundle, run on Node with a number and a seed, prints a hash of that many
+random results: equal hashes mean two versions find the same.
+
+## launch: the conversation store with many chats, on Node
+
+    esbuild tools/antichat/bench/launch.ts --bundle --platform=node --outfile=/tmp/launch.js && node /tmp/launch.js

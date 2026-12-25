@@ -51,6 +51,7 @@ import {OFFLINE_CHAT_NOTE, allowedOffline} from '../offline';
 import {OFFLINE_NOTE, isOnline} from './connectivity';
 import {locationSwitch} from './locationSwitch';
 import {webSearchSwitch, webToolAllowed} from './webSwitch';
+import {fold, mayContain, wordRegex} from '../wordMatch';
 
 const LOCATION_TOOL = 'get_location';
 const CONNECT_APP = 'connect_app';
@@ -352,11 +353,13 @@ const WEAK_KEYWORDS = new Set([
 ]);
 
 const wholeWord = (text: string, word: string): boolean => {
+  if (!mayContain(fold(text), word)) {
+    return false;
+  }
   const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(
-    `(?<![\\p{L}\\p{N}])${escaped}s?(?![\\p{L}\\p{N}])`,
-    'iu',
-  ).test(text);
+  return wordRegex(`(?<![\\p{L}\\p{N}])${escaped}s?(?![\\p{L}\\p{N}])`).test(
+    text,
+  );
 };
 
 /**
@@ -422,11 +425,13 @@ export function namesOtherTool(
       ...(tool.triggers ?? []).map(word => word.toLowerCase()),
     ];
     for (const word of words) {
+      if (!mayContain(fold(text), word)) {
+        continue;
+      }
       const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       if (
-        new RegExp(
+        wordRegex(
           `(?<![\\p{L}\\p{N}])(?:e-)?${escaped}s?(?![\\p{L}\\p{N}])`,
-          'iu',
         ).test(text)
       ) {
         return true;

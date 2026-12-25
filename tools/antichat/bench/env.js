@@ -1,4 +1,5 @@
-/* eslint-disable no-var, no-new-func */
+/* eslint-env es2021, browser */
+/* eslint-disable no-new-func */
 // Runs first in every benchmark bundle: a virtual clock, so a 60-second answer
 // replays in the time its JavaScript needs, and the globals the app expects.
 var root = globalThis;
@@ -13,6 +14,7 @@ var seq = 0;
 var timers = [];
 var bench = {
   hostNow: hostNow,
+  startedAt: hostNow(),
   now: function () {
     return clock;
   },

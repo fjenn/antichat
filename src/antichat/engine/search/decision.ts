@@ -18,6 +18,7 @@
  */
 import type {CompletionEngine} from '../../../utils/completionTypes';
 import type {ChatMessage} from '../prompt/types';
+import {fold, mayContain, requiredText} from '../wordMatch';
 import {EXTRA_TERMS, FRESH_TERMS, STABLE_GUARDS} from './freshTerms';
 
 export type SearchDecision = 'force' | 'auto' | 'none';
@@ -56,17 +57,33 @@ export interface DecisionInput {
   hasAttachment?: boolean;
 }
 
-const bounded = (fragment: string): RegExp =>
-  new RegExp(`(?<![\\p{L}\\p{N}])(?:${fragment})(?![\\p{L}\\p{N}])`, 'iu');
+interface Term {
+  /** Every match contains this; '' when unknown. */
+  text: string;
+  fragment: string;
+  regex?: RegExp | null;
+}
 
-const compile = (fragments: string[]): RegExp[] =>
-  fragments.flatMap(fragment => {
+const compile = (fragments: string[]): Term[] =>
+  fragments.map(fragment => ({text: requiredText(fragment), fragment}));
+
+/** Regexes are built for the terms whose text occurs, when it first does. */
+function matches(term: Term, text: string): boolean {
+  if (!mayContain(fold(text), term.text)) {
+    return false;
+  }
+  if (term.regex === undefined) {
     try {
-      return [bounded(fragment)];
+      term.regex = new RegExp(
+        `(?<![\\p{L}\\p{N}])(?:${term.fragment})(?![\\p{L}\\p{N}])`,
+        'iu',
+      );
     } catch {
-      return [];
+      term.regex = null;
     }
-  });
+  }
+  return term.regex?.test(text) ?? false;
+}
 
 const TERMS = compile([...Object.values(FRESH_TERMS).flat(), ...EXTRA_TERMS]);
 const GUARDS = compile(STABLE_GUARDS);
@@ -130,11 +147,11 @@ export function isConversational(text: string): boolean {
 }
 
 export function hasFreshTerm(text: string): boolean {
-  return TERMS.some(term => term.test(text));
+  return TERMS.some(term => matches(term, text));
 }
 
 export function hasStableGuard(text: string): boolean {
-  return GUARDS.some(guard => guard.test(text));
+  return GUARDS.some(guard => matches(guard, text));
 }
 
 /** The rule gate. Pure and synchronous: costs nothing per turn. */
