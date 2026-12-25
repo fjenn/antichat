@@ -16,6 +16,11 @@ export interface UpstreamGateway {
   getSession(sessionId: string): Promise<UpSession | null>;
   /** Oldest first. */
   getMessages(sessionId: string): Promise<UpMessage[]>;
+  /**
+   * Per chat, a short text that changes when its messages do, without
+   * reading them. A chat without messages may be missing.
+   */
+  fingerprints?(): Promise<Map<string, string>>;
 
   /**
    * Creates a chat holding `messages` (oldest first) and returns its id.
