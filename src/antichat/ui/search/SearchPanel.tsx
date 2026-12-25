@@ -1,4 +1,11 @@
-import React, {useCallback, useEffect, useSyncExternalStore} from 'react';
+import React, {
+  memo,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import {FlatList, Keyboard, View} from 'react-native';
 import {StyleSheet} from 'react-native-unistyles';
 
@@ -45,7 +52,14 @@ export function SearchPanel({
 
   const trimmed = query.trim();
   const {hits, answeredQuery, pending} = useChatSearch(port, query, hidden);
-  const today = now ?? Date.now();
+  const [opened] = useState(Date.now);
+  const today = now ?? opened;
+  const typed = useRef(trimmed);
+  typed.current = trimmed;
+  const open = useCallback(
+    (hit: SearchHit) => onOpen(hit, typed.current),
+    [onOpen],
+  );
 
   const renderHit = useCallback(
     ({item}: {item: SearchHit}) => (
@@ -55,10 +69,10 @@ export function SearchPanel({
           today: t('drawer.today'),
           yesterday: t('drawer.yesterday'),
         })}
-        onPress={() => onOpen(item, trimmed)}
+        onOpen={open}
       />
     ),
-    [onOpen, t, today, trimmed],
+    [open, t, today],
   );
 
   if (!trimmed) {
@@ -151,14 +165,14 @@ export function SearchPanel({
   );
 }
 
-function SearchResultRow({
+const SearchResultRow = memo(function ResultRow({
   hit,
   date,
-  onPress,
+  onOpen,
 }: {
   hit: SearchHit;
   date: string;
-  onPress: () => void;
+  onOpen: (hit: SearchHit) => void;
 }) {
   const t = useT();
   const title = hit.conversation.title || t('shell.untitledChat');
@@ -170,7 +184,7 @@ function SearchResultRow({
       accessibilityRole="button"
       accessibilityLabel={[title, hit.snippet, date].filter(Boolean).join(', ')}
       scale={false}
-      onPress={onPress}
+      onPress={() => onOpen(hit)}
       style={styles.hit}>
       <View style={styles.hitTop}>
         <View style={styles.hitTitle}>
@@ -192,7 +206,7 @@ function SearchResultRow({
       ) : null}
     </PressableScale>
   );
-}
+});
 
 const styles = StyleSheet.create(theme => ({
   fill: {

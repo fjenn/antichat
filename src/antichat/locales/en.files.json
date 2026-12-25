@@ -2,6 +2,7 @@
   "files": {
     "reading": "Reading…",
     "readingName": "Reading {{name}}…",
+    "noAccess": "AntiChat isn’t allowed to use that. You can change this in the phone’s settings.",
     "tap": "Opens the file",
     "page": "1 page",
     "pages": "{{count}} pages",
