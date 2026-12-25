@@ -1,5 +1,8 @@
 // Ported from Private Mind (software-mansion-labs/private-mind@7d7bc34, MIT, © Software Mansion): utils/specialTokens.ts.
-// Local changes are limited to imports and formatting.
+// Local changes: imports, formatting, and cheap checks before the expensive
+// patterns (this runs over the whole answer while it streams).
+import {mapOutsideCode, rememberClosed} from './codeSpans';
+
 const SENTINEL_NOTATIONS = [
   /<\|[^<>|]{0,64}\|?>/,
   /<[^<>|]{1,64}\|>/,
@@ -21,8 +24,14 @@ const PROMPT_SCAFFOLDING = [
   /\[Verified product data\]/,
 ];
 
-const MAY_CARRY_HIDDEN_NOTATION =
-  /<|--- |\(Answer in |\[Verified product data\]/i;
+const MAY_CARRY_SCAFFOLDING = /\(Answer in |\[Verified product data\]/i;
+
+/** Every notation below starts with one of these. */
+const mayCarryHiddenNotation = (text: string): boolean =>
+  text.includes('<') ||
+  text.includes('--- ') ||
+  ((text.includes('(') || text.includes('[')) &&
+    MAY_CARRY_SCAFFOLDING.test(text));
 
 const HIDDEN_NOTATIONS = [...SENTINEL_NOTATIONS, ...PROMPT_SCAFFOLDING];
 
@@ -43,28 +52,18 @@ const SENTINEL_ONLY_LATER_LINE = new RegExp(
   'gi',
 );
 
-const CODE_SPAN = /```[\s\S]*?(?:```|$)|`[^`\n]*`/g;
+const withoutSentinels = rememberClosed(text =>
+  mayCarryHiddenNotation(text)
+    ? text
+        .replace(SENTINEL_ONLY_FIRST_LINE, '')
+        .replace(SENTINEL_ONLY_LATER_LINE, '')
+        .replace(SENTINEL_RUN, (_match, before: string, after: string) =>
+          before && after ? ' ' : '',
+        )
+    : text,
+);
 
-const withoutSentinels = (text: string): string =>
-  text
-    .replace(SENTINEL_ONLY_FIRST_LINE, '')
-    .replace(SENTINEL_ONLY_LATER_LINE, '')
-    .replace(SENTINEL_RUN, (_match, before: string, after: string) =>
-      before && after ? ' ' : '',
-    );
-
-export const stripSpecialTokens = (text: string): string => {
-  if (!text || !MAY_CARRY_HIDDEN_NOTATION.test(text)) return text;
-
-  let out = '';
-  let cursor = 0;
-
-  for (const span of text.matchAll(CODE_SPAN)) {
-    const start = span.index ?? 0;
-    out += withoutSentinels(text.slice(cursor, start));
-    out += span[0];
-    cursor = start + span[0].length;
-  }
-
-  return out + withoutSentinels(text.slice(cursor));
-};
+export const stripSpecialTokens = (text: string): string =>
+  text && mayCarryHiddenNotation(text)
+    ? mapOutsideCode(text, withoutSentinels)
+    : text;

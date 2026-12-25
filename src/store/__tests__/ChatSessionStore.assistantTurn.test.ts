@@ -498,6 +498,94 @@ describe('ChatSessionStore — AssistantTurn extensions', () => {
     });
   });
 
+  // ---------- ANTICHAT: the database follows a running answer slowly ----------
+
+  describe('storing a running answer', () => {
+    const update = chatSessionRepository.updateMessage as jest.Mock;
+    let turn: MessageType.AssistantTurn;
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      turn = makeAssistantTurn([{content: '', partial: true}]);
+      chatSessionStore.sessions = [
+        {
+          id: 'session1',
+          title: '',
+          date: '',
+          messages: [turn],
+          completionSettings: defaultCompletionSettings,
+          settingsSource: 'pal',
+        },
+      ];
+      chatSessionStore.activeSessionId = 'session1';
+      Object.assign(chatSessionStore as any, {
+        lastStreamingUpdateTime: 0,
+        pendingStreamingUpdate: null,
+        streamingThrottleTimer: null,
+        streamingPersist: null,
+      });
+      update.mockClear();
+      update.mockResolvedValue(true);
+    });
+
+    afterEach(() => {
+      jest.clearAllTimers();
+      (chatSessionStore as any).streamingPersist = null;
+      jest.useRealTimers();
+    });
+
+    const write = (content: string) => {
+      chatSessionStore.updateActiveStepStreaming(turn.id, 'session1', {
+        content,
+      });
+      jest.advanceTimersByTime(40);
+    };
+    const stored = () =>
+      update.mock.calls.map(([, change]) => change.steps?.at(-1)?.content);
+
+    it('writes the latest text once a second, not every update', () => {
+      for (let i = 1; i <= 50; i++) {
+        write('x'.repeat(i));
+      }
+      expect(update.mock.calls.length).toBeLessThanOrEqual(2);
+      jest.advanceTimersByTime(1000);
+      expect(stored().at(-1)).toBe('x'.repeat(50));
+    });
+
+    it('stores what is there when the app goes to the background', () => {
+      write('half an answer');
+      expect(update).not.toHaveBeenCalled();
+      chatSessionStore.flushStreamingPersist();
+      expect(stored()).toEqual(['half an answer']);
+      jest.advanceTimersByTime(5000);
+      expect(update).toHaveBeenCalledTimes(1);
+    });
+
+    it('never writes again after the step was finished', async () => {
+      write('the whole answer');
+      await chatSessionStore.finalizeActiveStep(turn.id, 'session1');
+      expect(stored()).toEqual(['the whole answer']);
+      jest.advanceTimersByTime(5000);
+      expect(update).toHaveBeenCalledTimes(1);
+    });
+
+    it('stores the text before the note that it was cut off', async () => {
+      write('cut o');
+      await chatSessionStore.updateMessage(turn.id, 'session1', {
+        metadata: {interrupted: true},
+      });
+      expect(update.mock.calls[0][1].steps[0].content).toBe('cut o');
+      expect(update.mock.calls[1][1]).toEqual({metadata: {interrupted: true}});
+    });
+
+    it('leaves an answer alone that was deleted meanwhile', () => {
+      write('gone soon');
+      chatSessionStore.sessions[0].messages = [];
+      jest.advanceTimersByTime(5000);
+      expect(update).not.toHaveBeenCalled();
+    });
+  });
+
   // ---------- updateMessage on assistant_turn ----------
 
   describe('updateMessage on assistant_turn (#8)', () => {

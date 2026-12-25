@@ -37,6 +37,9 @@ const TITLE_LIMIT = 40;
 
 // Coalesce per-token writes into batched UI flushes (~33 Hz).
 const STREAMING_THROTTLE_MS = 30;
+// ANTICHAT: a write stores the whole answer again, so the database follows
+// once a second while the screen follows at ~33 Hz.
+const STREAMING_PERSIST_MS = 1000;
 
 export interface SessionMetaData {
   id: string;
@@ -261,6 +264,8 @@ class ChatSessionStore {
   }
 
   async loadSessionList(): Promise<void> {
+    // ANTICHAT: the rows are read again below.
+    this.flushStreamingPersist();
     try {
       const sessions = await chatSessionRepository.getAllSessions();
 
@@ -824,8 +829,56 @@ class ChatSessionStore {
         ...partial,
       };
     });
+    this.scheduleStreamingPersist(pending.id, targetSessionId);
+  }
+
+  // ANTICHAT: the row still to be written, by its latest steps in memory. A
+  // late write can therefore never put older text over newer text.
+  private streamingPersist: {
+    id: string;
+    sessionId: string;
+    timer: NodeJS.Timeout;
+  } | null = null;
+
+  private scheduleStreamingPersist(id: string, sessionId: string): void {
+    if (this.streamingPersist?.id === id) {
+      return;
+    }
+    this.flushStreamingPersist();
+    this.streamingPersist = {
+      id,
+      sessionId,
+      timer: setTimeout(
+        () => this.flushStreamingPersist(),
+        STREAMING_PERSIST_MS,
+      ),
+    };
+  }
+
+  private cancelStreamingPersist(id: string): void {
+    if (this.streamingPersist?.id === id) {
+      clearTimeout(this.streamingPersist.timer);
+      this.streamingPersist = null;
+    }
+  }
+
+  /** Stores the running answer now (the app goes to the background). */
+  flushStreamingPersist(): void {
+    const due = this.streamingPersist;
+    if (!due) {
+      return;
+    }
+    this.cancelStreamingPersist(due.id);
+    const message = this.sessions
+      .find(s => s.id === due.sessionId)
+      ?.messages.find(msg => msg.id === due.id);
+    if (message?.type !== 'assistant_turn') {
+      return;
+    }
     chatSessionRepository
-      .updateMessage(pending.id, {steps: turn.steps})
+      .updateMessage(due.id, {
+        steps: (message as MessageType.AssistantTurn).steps,
+      })
       .catch(error =>
         console.error('Failed to persist streaming step update to DB:', error),
       );
@@ -837,6 +890,10 @@ class ChatSessionStore {
     update: MessageUpdate,
   ): Promise<void> {
     try {
+      // ANTICHAT: the text first, then what is said about it.
+      if (this.streamingPersist?.id === id) {
+        this.flushStreamingPersist();
+      }
       // Update in database
       await chatSessionRepository.updateMessage(id, update);
 
@@ -921,6 +978,7 @@ class ChatSessionStore {
       nextSteps = [...(turn.steps ?? []), step];
       turn.steps = nextSteps;
     });
+    this.cancelStreamingPersist(id);
     try {
       await chatSessionRepository.updateMessage(id, {steps: nextSteps});
     } catch (error) {
@@ -970,6 +1028,7 @@ class ChatSessionStore {
       nextSteps = [...turn.steps.slice(0, lastIdx), nextLast];
       turn.steps = nextSteps;
     });
+    this.cancelStreamingPersist(id);
     try {
       await chatSessionRepository.updateMessage(id, {steps: nextSteps});
     } catch (error) {
@@ -1017,6 +1076,7 @@ class ChatSessionStore {
       nextSteps = [...turn.steps.slice(0, lastIdx), nextLast];
       turn.steps = nextSteps;
     });
+    this.cancelStreamingPersist(id);
     try {
       await chatSessionRepository.updateMessage(id, {steps: nextSteps});
     } catch (error) {
@@ -1063,6 +1123,7 @@ class ChatSessionStore {
       nextSteps = [...turn.steps.slice(0, lastIdx), nextLast];
       turn.steps = nextSteps;
     });
+    this.cancelStreamingPersist(id);
     try {
       await chatSessionRepository.updateMessage(id, {steps: nextSteps});
     } catch (error) {
