@@ -6,6 +6,8 @@ PLATFORM=$1 DEVICE=$2 APP=$3
 OUT="$ROOT/device-checks-$PLATFORM"; mkdir -p "$OUT/shots"
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
 if [ "$PLATFORM" = android ]; then
+  export MAESTRO_OPTS=-Xmx1g
+  (while sleep 20; do echo "HOST $(date +%T) $(free -m | awk '/Mem/{print "free",$7}') $(df -m / | awk 'NR==2{print "disk",$4}') $(ps -C qemu-system-x86_64-headless,qemu-system-x86_64 -o rss= | head -1)"; done > "$OUT/host.log") & HOSTPID=$!
   adb logcat -c; adb logcat -v time > "$OUT/device.log" & LOGPID=$!
 else
   xcrun simctl spawn "$DEVICE" log stream --style compact --predicate 'process == "PocketPal"' > "$OUT/device.log" & LOGPID=$!
@@ -33,7 +35,11 @@ for name in ${FAKE_CHECKS:-chat-send chat-actions chat-composer}; do
   fi
   check "$name" "$E/$name.yaml" fake $RATE
 done
-kill $LOGPID 2>/dev/null
+kill $LOGPID ${HOSTPID:-} 2>/dev/null
+if [ "$PLATFORM" = android ]; then
+  echo "== the machine"; tail -40 "$OUT/host.log"; sudo dmesg | grep -iE 'oom|killed|segfault|trap' | tail
+  echo "== last device lines"; tail -25 "$OUT/device.log" | cut -c1-220
+fi
 echo "== from the app"; grep -o 'ANTICHAT_CHECK.*' "$OUT/device.log" | sort -u
 echo "== crashes"; grep -E "FATAL EXCEPTION|Fatal signal|ANR in $APP|Terminating app due to uncaught" -A12 "$OUT/device.log" | head -60
 # Small pictures in the log itself: the artifacts cannot be opened from everywhere.
