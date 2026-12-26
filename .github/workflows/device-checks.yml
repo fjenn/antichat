@@ -34,7 +34,7 @@ jobs:
           keytool -genkeypair -keystore android/app/debug.keystore -storepass android -keypass android \
             -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Device check"
           cp .env.example .env
-      - if: steps.apk.outputs.cache-matched-key == ''
+      - if: steps.apk.outputs.cache-hit == ''
         name: Build
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
@@ -45,7 +45,7 @@ jobs:
           ANTICHAT_RELEASE_DEV_ID=1 ./gradlew --no-daemon assembleProdRelease -PreactNativeArchitectures=x86_64 \
             -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
           cp app/build/outputs/apk/prod/release/app-prod-release.apk ../app.apk
-      - if: steps.apk.outputs.cache-matched-key != '' && steps.apk.outputs.cache-hit != 'true'
+      - if: steps.apk.outputs.cache-hit == 'false'
         name: New JavaScript in the built app
         run: |
           yarn install --frozen-lockfile --ignore-scripts && npx patch-package --error-on-fail
