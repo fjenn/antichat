@@ -128,6 +128,26 @@ export class WatermelonGateway implements UpstreamGateway {
     return (await this.messageRows(sessionId)).map(toUpMessage);
   }
 
+  async fingerprints(): Promise<Map<string, string>> {
+    const rows: any[] = await this.messages()
+      .query(
+        Q.unsafeSqlQuery(
+          `SELECT session_id, count(*) AS n, sum(created_at) AS t,
+             sum(length(id) + length(author) + length(type)) AS k,
+             sum(ifnull(length(text), 0) * (position + 1)) AS x,
+             sum(length(metadata) * (position + 1)) AS m
+           FROM messages WHERE _status IS NOT 'deleted' GROUP BY session_id`,
+        ),
+      )
+      .unsafeFetchRaw();
+    return new Map(
+      rows.map(row => [
+        row.session_id,
+        [row.n, row.t, row.k, row.x, row.m].join(' '),
+      ]),
+    );
+  }
+
   async createSession(input: {
     title: string;
     createdAt?: number;

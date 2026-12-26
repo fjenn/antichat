@@ -16,7 +16,14 @@
  * `ChatSessionHost` is the component that lends it upstream's hook.
  */
 import {useEffect, useRef} from 'react';
-import {autorun, reaction, runInAction} from 'mobx';
+import {
+  autorun,
+  computed,
+  reaction,
+  runInAction,
+  type IComputedValue,
+} from 'mobx';
+import {AppState} from 'react-native';
 
 import type {
   ChatEvent,
@@ -884,17 +891,49 @@ export class UpstreamChat extends Emitter implements ChatPort {
     return result;
   }
 
+  /** What upstream's part of a fingerprint is, kept while a row is unchanged. */
+  private readonly rowKeys = new WeakMap<
+    MessageType.Any,
+    IComputedValue<string | null>
+  >();
+
   /**
    * A cheap fingerprint of everything a view is built from, read through
    * the observables so the autorun follows it. Null hides the row.
+   *
+   * Every update of a running answer asks this of every row of the chat, so
+   * what a row itself says is a computed value: only the row that changed is
+   * read again.
    */
   private signatureOf(
     row: MessageType.Any,
     live: boolean,
     version: {index: number; count: number} | undefined,
   ): string | null {
-    const metadata = row.metadata ?? {};
+    let known = this.rowKeys.get(row);
+    if (!known) {
+      known = computed(() => this.rowKeyOf(row));
+      this.rowKeys.set(row, known);
+    }
+    const key = known.get();
+    if (key === null) {
+      return null;
+    }
     const versionKey = version ? `${version.index}/${version.count}` : '';
+    if (row.type !== 'assistant_turn') {
+      return `${key}|${versionKey}`;
+    }
+    const run = this.run;
+    const thinkingMs =
+      run !== null && run.turnId === row.id ? (run.thinkingMs ?? '') : '';
+    // The key ends with the row's own "was stopped"; being stopped right now
+    // looks the same.
+    const own = this.stoppedIds.has(row.id) ? `${key.slice(0, -1)}1` : key;
+    return `${own}|${live ? 1 : 0}|${thinkingMs}|${versionKey}`;
+  }
+
+  private rowKeyOf(row: MessageType.Any): string | null {
+    const metadata = row.metadata ?? {};
     if (row.type === 'assistant_turn') {
       const steps = (row as MessageType.AssistantTurn).steps ?? [];
       let key = '';
@@ -905,19 +944,14 @@ export class UpstreamChat extends Emitter implements ChatPort {
           step.toolCalls?.length ?? 0
         }:${step.toolOutcomes?.length ?? 0};`;
       }
-      const run = this.run;
-      const mine = run !== null && run.turnId === row.id;
       return [
         'a',
         key,
-        live ? 1 : 0,
         metadata.interrupted ? 1 : 0,
         metadata.truncationLikely ? 1 : 0,
-        metadata[META.stopped] || this.stoppedIds.has(row.id) ? 1 : 0,
         metadata[META.thinkingMs] ?? '',
         metadata[META.feedback] ?? '',
-        mine ? (run.thinkingMs ?? '') : '',
-        versionKey,
+        metadata[META.stopped] ? 1 : 0,
       ].join('|');
     }
     if (row.type !== 'text') {
@@ -933,11 +967,11 @@ export class UpstreamChat extends Emitter implements ChatPort {
     }
     if (row.author?.id !== this.upstream.userId) {
       // An answer written before upstream had turns: plain text.
-      return `t|${text.length}:${tail(text)}|${metadata[META.feedback] ?? ''}|${versionKey}`;
+      return `t|${text.length}:${tail(text)}|${metadata[META.feedback] ?? ''}`;
     }
     const images = (row as MessageType.Text).imageUris ?? [];
     const sent = filesOf(metadata).map(file => file.id);
-    return `u|${text.length}:${tail(text)}|${images.join(',')}${sent.join(',')}|${versionKey}`;
+    return `u|${text.length}:${tail(text)}|${images.join(',')}${sent.join(',')}`;
   }
 
   private viewOf(
@@ -1599,9 +1633,17 @@ export function ChatSessionHost(): null {
         }
       },
     );
+    // The running answer is stored once a second; the system may end the app
+    // at any moment once it is out of sight.
+    const appState = AppState.addEventListener('change', state => {
+      if (state !== 'active') {
+        chatSessionStore.flushStreamingPersist();
+      }
+    });
     return () => {
       followShell();
       followUpstream();
+      appState.remove();
       handlers = null;
       handlersReady = [];
     };

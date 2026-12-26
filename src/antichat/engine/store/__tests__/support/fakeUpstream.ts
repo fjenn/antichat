@@ -111,7 +111,17 @@ export class FakeUpstream implements UpstreamGateway {
   }
 
   async getMessages(sessionId: string): Promise<UpMessage[]> {
+    this.reads += 1;
     return JSON.parse(JSON.stringify(this.messages.get(sessionId) ?? []));
+  }
+
+  /** Messages were read this many times. */
+  reads = 0;
+
+  async fingerprints(): Promise<Map<string, string>> {
+    return new Map(
+      [...this.messages].map(([id, list]) => [id, JSON.stringify(list)]),
+    );
   }
 
   async createSession(input: {

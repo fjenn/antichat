@@ -33,7 +33,15 @@ export function MemoryUsedChip({
   testID = 'memory-used',
 }: MemoryUsedChipProps) {
   const memory = useMemoryUi();
-  const used = useLive(memory, () => memory.usedBy(messageId), [messageId]);
+  const used = useLive(
+    memory,
+    // Most answers used none: undefined again is no reason to draw again.
+    async () => {
+      const items = await memory.usedBy(messageId);
+      return items.length > 0 ? items : undefined;
+    },
+    [messageId],
+  );
   const sheet = useRef<SheetHandle>(null);
   const cited = (used ?? []).filter(item => item.cited);
   const others = (used ?? []).filter(item => !item.cited);

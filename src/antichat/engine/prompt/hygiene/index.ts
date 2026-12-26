@@ -6,8 +6,9 @@
  * it for the streaming bubble and the stored message) and for assistant text
  * that goes back into the context.
  */
-import {normalizeModelText} from './normalizeModelText';
-import {normalizeMathDelimiters} from './mathDelimiters';
+import {mapOutsideCode, rememberClosed} from './codeSpans';
+import {isPlainText, normalizeModelText} from './normalizeModelText';
+import {hasMathDelimiters, normalizeMathDelimiters} from './mathDelimiters';
 import {repairUnfinishedMarkdown, type OpenConstructs} from './markdownRepair';
 import {stripSpecialTokens} from './specialTokens';
 import {
@@ -62,8 +63,20 @@ const THINK_ALIASES: Array<[RegExp, string]> = [
   [/<\/?(?:thinking|thought|reasoning)>/gi, ''],
 ];
 
+/** The start of every alias above; `<think>` itself needs no rewriting. */
+const MAY_BE_ALIAS = /^<(?:\||channel\||\/?(?:thinking|thought|reasoning)>)/i;
+
+const hasThinkAlias = (text: string): boolean => {
+  for (let at = text.indexOf('<'); at !== -1; at = text.indexOf('<', at + 1)) {
+    if (MAY_BE_ALIAS.test(text.slice(at, at + 12))) {
+      return true;
+    }
+  }
+  return false;
+};
+
 const normaliseThinkMarkup = (text: string): string => {
-  if (!text.includes('<')) {
+  if (!hasThinkAlias(text)) {
     return text;
   }
   let out = text;
@@ -131,7 +144,16 @@ export function findTailLoop(text: string): number {
     MAX_PERIOD,
     Math.floor(tail.length / TAIL_REPEATS),
   );
+  const last = tail.length - 1;
   for (let period = MIN_PERIOD; period <= maxPeriod; period++) {
+    // Cheap no for nearly every period: the last characters do not repeat.
+    if (
+      tail.charCodeAt(last) !== tail.charCodeAt(last - period) ||
+      tail.charCodeAt(last - 1) !== tail.charCodeAt(last - 1 - period) ||
+      tail.charCodeAt(last - 2) !== tail.charCodeAt(last - 2 - period)
+    ) {
+      continue;
+    }
     const unit = tail.slice(tail.length - period);
     if (!/[\p{L}\p{N}]/u.test(unit)) {
       continue;
@@ -153,21 +175,9 @@ export function findTailLoop(text: string): number {
   return -1;
 }
 
-const CODE_SPAN = /```[\s\S]*?(?:```|$)|`[^`\n]*`/g;
-
-const mapOutsideCode = (
-  text: string,
-  transform: (segment: string) => string,
-): string => {
-  let out = '';
-  let cursor = 0;
-  for (const span of text.matchAll(CODE_SPAN)) {
-    const start = span.index ?? 0;
-    out += transform(text.slice(cursor, start)) + span[0];
-    cursor = start + span[0].length;
-  }
-  return out + transform(text.slice(cursor));
-};
+const normalizeSegment = rememberClosed(segment =>
+  normalizeModelText(normalizeMathDelimiters(segment)),
+);
 
 /** Clean raw model text for display or for re-use as context. */
 export function cleanModelOutput(
@@ -213,10 +223,11 @@ export function cleanModelOutput(
   if (reasoning) {
     reasoning = stripSpecialTokens(reasoning).trim();
   }
-  if (options.normalize ?? true) {
-    content = mapOutsideCode(content, segment =>
-      normalizeModelText(normalizeMathDelimiters(segment)),
-    );
+  if (
+    (options.normalize ?? true) &&
+    (hasMathDelimiters(content) || !isPlainText(content))
+  ) {
+    content = mapOutsideCode(content, normalizeSegment);
   }
   content = content.replace(/^\s*\n/, '');
   if (!streaming) {

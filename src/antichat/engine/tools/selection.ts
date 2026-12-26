@@ -40,6 +40,7 @@ import {
   activateTools,
   activatedTools,
   activeChips,
+  CHIPS,
   consumeOneShotChips,
   type ChipId,
 } from './chips';
@@ -50,6 +51,7 @@ import {OFFLINE_CHAT_NOTE, allowedOffline} from '../offline';
 import {OFFLINE_NOTE, isOnline} from './connectivity';
 import {locationSwitch} from './locationSwitch';
 import {webSearchSwitch, webToolAllowed} from './webSwitch';
+import {fold, mayContain, wordRegex} from '../wordMatch';
 
 const LOCATION_TOOL = 'get_location';
 const CONNECT_APP = 'connect_app';
@@ -351,11 +353,13 @@ const WEAK_KEYWORDS = new Set([
 ]);
 
 const wholeWord = (text: string, word: string): boolean => {
+  if (!mayContain(fold(text), word)) {
+    return false;
+  }
   const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(
-    `(?<![\\p{L}\\p{N}])${escaped}s?(?![\\p{L}\\p{N}])`,
-    'iu',
-  ).test(text);
+  return wordRegex(`(?<![\\p{L}\\p{N}])${escaped}s?(?![\\p{L}\\p{N}])`).test(
+    text,
+  );
 };
 
 /**
@@ -421,11 +425,13 @@ export function namesOtherTool(
       ...(tool.triggers ?? []).map(word => word.toLowerCase()),
     ];
     for (const word of words) {
+      if (!mayContain(fold(text), word)) {
+        continue;
+      }
       const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       if (
-        new RegExp(
+        wordRegex(
           `(?<![\\p{L}\\p{N}])(?:e-)?${escaped}s?(?![\\p{L}\\p{N}])`,
-          'iu',
         ).test(text)
       ) {
         return true;
@@ -450,6 +456,8 @@ export interface ToolsMeta {
 
 interface Plan {
   selection: Selection;
+  /** What a message that asks for no tool by name would be offered. */
+  usual: Selection;
   verdict: SearchVerdict;
   caps: ToolCaps;
   turnId: string;
@@ -514,7 +522,7 @@ export function createToolSelectionProvider(
       asksForFile(context.userText) &&
       !meansApp(context.userText) &&
       !!options.hasFileTools?.(context);
-    const selection = selectTools({
+    const input: SelectionInput = {
       catalog: catalog
         .all()
         .filter(
@@ -533,6 +541,15 @@ export function createToolSelectionProvider(
       online,
       caps,
       userText: context.userText,
+    };
+    const selection = selectTools(input);
+    const oneShot = new Set(
+      CHIPS.filter(chip => chip.oneShot).map(chip => chip.id),
+    );
+    const usual = selectTools({
+      ...input,
+      chips: chips.filter(chip => !oneShot.has(chip)),
+      userText: undefined,
     });
     let verdict = decideSearch({
       userText: context.userText,
@@ -594,6 +611,7 @@ export function createToolSelectionProvider(
     const wantsWeb = verdict.decision === 'force';
     const made: Plan = {
       selection,
+      usual,
       verdict,
       caps,
       turnId,
@@ -778,21 +796,29 @@ export function createToolSelectionProvider(
       // end, the pinned web pair last); `search_tools` and what the message
       // asked for keep their seats, so the model can still reach the rest.
       const room = Math.max(2, caps.maxTools - extras.length);
-      const dropped = new Set(
-        selection.yieldOrder
-          .slice()
-          .reverse()
-          .slice(0, Math.max(0, selection.tools.length - room)),
-      );
-      const kept = selection.tools.filter(
-        tool => !dropped.has(tool.function.name),
-      );
+      const offer = (chosen: Selection): ToolDefinition[] => {
+        const dropped = new Set(
+          chosen.yieldOrder
+            .slice()
+            .reverse()
+            .slice(0, Math.max(0, chosen.tools.length - room)),
+        );
+        return [
+          ...chosen.tools.filter(tool => !dropped.has(tool.function.name)),
+          ...extras,
+        ];
+      };
       return {
         ...draft,
         messages,
         // A turn that needs no catalogue tool still gets the providers' own.
-        tools: withheld ? extras : [...kept, ...extras],
-        meta: {...draft.meta, tools: made.meta},
+        tools: withheld ? extras : offer(selection),
+        meta: {
+          ...draft.meta,
+          tools: made.meta,
+          // For `prompt/prime.ts`: the list the next message most likely gets.
+          nextTools: withheld ? extras : offer(made.usual),
+        },
       };
     },
   };

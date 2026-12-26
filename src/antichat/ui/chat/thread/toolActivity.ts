@@ -65,16 +65,24 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
+const nothing = () => null;
+
 /** The file the model is writing in the live answer, or null. */
-export function useWriting(): Writing | null {
-  return useSyncExternalStore(subscribeWriting, writingNow, () => null);
+export function useWriting(live: boolean): Writing | null {
+  return useSyncExternalStore(
+    subscribeWriting,
+    live ? writingNow : nothing,
+    nothing,
+  );
 }
 
-/** Label of the tool at work, or null. Only meaningful for a live answer. */
-export function useRunningTool(): string | null {
+const runningLabel = () => running?.label ?? null;
+
+/** Label of the tool at work, or null for an answer that is finished. */
+export function useRunningTool(live: boolean): string | null {
   return useSyncExternalStore(
     subscribe,
-    () => running?.label ?? null,
-    () => null,
+    live ? runningLabel : nothing,
+    nothing,
   );
 }

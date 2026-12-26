@@ -179,6 +179,21 @@ export function looksRunaway(text: string): boolean {
       return true;
     }
   }
-  // A short unit (≤ 40 chars) repeated back to back at least 8 times.
-  return /(.{2,40}?)\1{7,}$/s.test(tail);
+  // A short unit (≤ 40 chars) repeated back to back at least 8 times: the
+  // same as /(.{2,40}?)\1{7,}$/s, which tries every start in the text.
+  for (let unit = 2; unit <= 40; unit++) {
+    const from = tail.length - 7 * unit;
+    let at = tail.length - 1;
+    while (
+      at >= from &&
+      at >= unit &&
+      tail.charCodeAt(at) === tail.charCodeAt(at - unit)
+    ) {
+      at--;
+    }
+    if (at < from) {
+      return true;
+    }
+  }
+  return false;
 }

@@ -226,6 +226,9 @@ export function createFilesPort(engine: FilesEngine): AntichatFilesPort {
                 selectionLimit: room,
                 quality: 0.9,
               });
+        if (result.errorCode) {
+          throw new Error(result.errorCode);
+        }
         picked = (result.assets ?? []).map((asset: any) => ({
           kind: 'image' as const,
           name: asset.fileName ?? 'Photo.jpg',
@@ -267,7 +270,8 @@ export function createFilesPort(engine: FilesEngine): AntichatFilesPort {
         return [];
       }
       const out: DraftAttachment[] = [];
-      for (const attachment of picked.slice(0, room)) {
+      // One more than fits: `add` refuses it and says why.
+      for (const attachment of picked.slice(0, room + 1)) {
         out.push(await this.add(conversationId, {...attachment, id: ''}));
       }
       return out;

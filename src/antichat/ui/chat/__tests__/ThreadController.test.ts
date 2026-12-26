@@ -179,7 +179,7 @@ describe('ThreadController', () => {
   it('keeps the partial answer when stopped', async () => {
     const ports = setup(50);
     const {controller, sent} = await start(ports, 'Explain transformers');
-    frames(600);
+    frames(160);
     ports.chat.stop(sent.conversationId);
     frames(50);
     const row = controller.getSnapshot().rows[1];
@@ -240,8 +240,10 @@ describe('ThreadController', () => {
     controller.subscribeReasoning(() => {
       heard += 1;
     });
-    frames(60);
+    frames(160);
     expect(heard).toBeGreaterThan(0);
+    // The sheet sets its whole text again each time.
+    expect(heard).toBeLessThanOrEqual(2);
     expect(
       controller.reasoningOf(sent.assistantMessageId).length,
     ).toBeGreaterThan(0);
@@ -250,6 +252,42 @@ describe('ThreadController', () => {
     expect(
       controller.getSnapshot().rows[1].message.reasoning?.durationMs,
     ).toBeDefined();
+    controller.dispose();
+  });
+
+  it('shows the thinking text from its first word', () => {
+    const ports = setup();
+    const id = 'c1';
+    let emit: (event: any) => void = () => {};
+    const message = {
+      id: 'm1',
+      role: 'assistant',
+      status: 'streaming',
+      text: '',
+    };
+    const chat = Object.create(ports.chat, {
+      listen: {
+        value: (_id: string, listener: any) => {
+          emit = listener;
+          return () => {};
+        },
+      },
+      messages: {value: () => []},
+    });
+    const controller = new ThreadController(chat, id);
+    controller.attach();
+    // The adapter sends the first words as an update, the rest as deltas.
+    emit({
+      type: 'message_updated',
+      message: {...message, reasoning: {text: 'The user asks'}},
+    });
+    emit({type: 'reasoning_delta', messageId: 'm1', delta: ' about tides.'});
+    expect(controller.reasoningOf('m1')).toBe('The user asks about tides.');
+    emit({
+      type: 'message_updated',
+      message: {...message, reasoning: {text: 'The user wants tides.'}},
+    });
+    expect(controller.reasoningOf('m1')).toBe('The user wants tides.');
     controller.dispose();
   });
 

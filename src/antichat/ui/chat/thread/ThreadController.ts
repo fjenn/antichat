@@ -68,6 +68,9 @@ const NO_FOLLOW_UPS: readonly string[] = Object.freeze([]);
 const sameItems = (a: readonly string[], b: readonly string[]): boolean =>
   a === b || (a.length === b.length && a.every((item, i) => item === b[i]));
 
+/** The open thinking sheet sets its whole text again at each refresh. */
+const REASONING_REFRESH_MS = 150;
+
 const isOpen = (message: ChatMessageView): boolean =>
   message.role === 'assistant' &&
   (message.status === 'pending' || message.status === 'streaming');
@@ -118,6 +121,7 @@ export class ThreadController {
   /** Streams of answers written in this session, live or finished. */
   private readonly streams = new Map<string, MarkdownStream>();
   private readonly reasoning = new Map<string, string>();
+  private reasoningTimer: ReturnType<typeof setTimeout> | undefined;
   private live: LiveAnswer | null = null;
   private phase: GenerationPhase | null = null;
   private phaseLabel: string | undefined;
@@ -182,8 +186,27 @@ export class ThreadController {
     };
   };
 
+  /**
+   * The whole thinking text: its first words arrive this way, and so does a
+   * text the clean-up has changed. Later words come as deltas.
+   */
+  private takeReasoning(message: ChatMessageView): void {
+    if (message.reasoning) {
+      this.reasoning.set(message.id, message.reasoning.text);
+      this.showReasoning();
+    }
+  }
+
+  private showReasoning = (): void => {
+    clearTimeout(this.reasoningTimer);
+    this.reasoningTimer = undefined;
+    this.reasoningListeners.forEach(listener => listener());
+  };
+
   dispose(): void {
     this.disposed = true;
+    clearTimeout(this.reasoningTimer);
+    this.reasoningTimer = undefined;
     this.offs.splice(0).forEach(off => off());
     this.live?.batcher.end();
     this.live = null;
@@ -208,9 +231,12 @@ export class ThreadController {
       case 'reasoning_delta':
         this.reasoning.set(
           event.messageId,
-          (this.reasoning.get(event.messageId) ?? '') + event.delta,
+          this.reasoningOf(event.messageId) + event.delta,
         );
-        this.reasoningListeners.forEach(listener => listener());
+        this.reasoningTimer ??= setTimeout(
+          this.showReasoning,
+          REASONING_REFRESH_MS,
+        );
         return;
       case 'phase':
         this.phase = event.phase;
@@ -218,12 +244,14 @@ export class ThreadController {
         this.rebuild();
         return;
       case 'message_added':
+        this.takeReasoning(event.message);
         if (isOpen(event.message)) {
           this.begin(event.message);
         }
         this.rebuild();
         return;
       case 'message_updated':
+        this.takeReasoning(event.message);
         this.reconcileLive(event.message);
         this.rebuild();
         return;
@@ -232,6 +260,7 @@ export class ThreadController {
         this.rebuild();
         return;
       case 'finished':
+        this.showReasoning();
         this.finish(event.messageId);
         this.rebuild();
         return;

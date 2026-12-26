@@ -136,6 +136,68 @@ describe('migration of chats that already exist upstream', () => {
   });
 });
 
+describe('the next launch', () => {
+  let h: Harness;
+  beforeEach(async () => {
+    h = await createHarness();
+  });
+  afterEach(() => h.close());
+
+  const chats = (count: number) =>
+    Array.from({length: count}, (_, i) => {
+      const id = h.up.addSession(`Chat ${i}`);
+      h.up.say(id, `question ${i}`);
+      const answer = h.up.answer(id, `answer ${i}`);
+      return {id, answer};
+    });
+  const launch = async () => {
+    h.up.reads = 0;
+    await h.store.init();
+    return h.up.reads;
+  };
+
+  it('reads only the chats that changed', async () => {
+    const all = chats(20);
+    const empty = h.up.addSession('Empty');
+    expect(await launch()).toBe(21);
+    expect(await launch()).toBe(0);
+
+    // The app was closed while an answer was written.
+    h.up.rewrite(all[3].id, all[3].answer.id, 'the whole answer');
+    h.up.say(empty, 'first words');
+    h.up.sessions.get(all[7].id)!.title = 'Renamed';
+    expect(await launch()).toBe(3);
+    for (const {id} of all) {
+      await h.expectInStep(id);
+    }
+    await h.expectInStep(empty);
+    expect((await h.store.getMeta(all[7].id))!.title).toBe('Renamed');
+    expect(await launch()).toBe(0);
+  });
+
+  it('reads a chat again whose own rows were written since', async () => {
+    const [first, second] = chats(2);
+    await launch();
+    // Parked for an edit; the app stopped before upstream deleted anything.
+    await h.store.beforeTruncate(first.id, first.answer.id);
+    h.up.tick(60 * 60 * 1000);
+    expect(await launch()).toBe(1);
+    await h.expectInStep(first.id);
+    await h.store.setArchived(second.id, true);
+    expect(await launch()).toBe(1);
+    expect((await h.store.getMeta(second.id))!.archivedAt).not.toBeNull();
+  });
+
+  it('reads everything when the chats cannot be compared', async () => {
+    chats(3);
+    await launch();
+    h.up.fingerprints = async () => {
+      throw new Error('no such table');
+    };
+    expect(await launch()).toBe(3);
+  });
+});
+
 describe('chat flags and history', () => {
   let h: Harness;
   beforeEach(async () => {
