@@ -11,12 +11,16 @@ appId: ${APP_ID}
       antichatEffort: fast
 - extendedWaitUntil:
     visible:
-      id: chat-shell|get-started
+      id: composer-input|get-started
     timeout: 180000
-- tapOn:
-    id: get-started
-    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow:
+    when:
+      visible:
+        id: get-started
+    file: _setup.yaml
 - extendedWaitUntil:
     visible:
-      id: chat-shell
+      id: composer-input
     timeout: 60000
