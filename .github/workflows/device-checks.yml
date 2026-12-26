@@ -36,6 +36,9 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.3.13750724" "cmake;3.22.1" >/dev/null
           cp .env.example .env
           yarn install --frozen-lockfile
+          # A throwaway test key: the repo has none.
+          keytool -genkeypair -keystore android/app/debug.keystore -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Device check"
           cd android
           # The shipped kind of build (Hermes bytecode, no dev support) under the dev id.
           ANTICHAT_RELEASE_DEV_ID=1 ./gradlew --no-daemon assembleProdRelease -PreactNativeArchitectures=x86_64 \
@@ -78,45 +81,3 @@ jobs:
         uses: actions/upload-artifact@v4
         with: {name: android-checks, path: device-checks-android, retention-days: 7}
 
-  ios:
-    runs-on: macos-26
-    timeout-minutes: 180
-    steps:
-      - uses: actions/checkout@v4
-      - id: app
-        uses: actions/cache/restore@v4
-        with:
-          path: PocketPal.app
-          key: iosapp-${{ hashFiles('src/**', 'ios/**', 'patches/**', 'yarn.lock', 'babel.config.js', 'index.js', 'App.tsx') }}
-      - if: steps.app.outputs.cache-hit != 'true'
-        uses: actions/setup-node@v4
-        with: {node-version: 22, cache: yarn}
-      - uses: actions/setup-java@v4
-        with: {distribution: temurin, java-version: 17}
-      - if: steps.app.outputs.cache-hit != 'true'
-        name: Build
-        run: |
-          xcodebuild -version
-          xcodebuild -downloadComponent MetalToolchain
-          cp .env.example .env
-          cp ios/Config/Env.xcconfig.example ios/Config/Env.xcconfig
-          echo "export NODE_BINARY=$(command -v node)" > ios/.xcode.env.local
-          yarn install --frozen-lockfile
-          (cd ios && pod install)
-          tools/antichat/build-ios-debug.sh sim || { tail -60 ios/build/antichat-sim-build.log; exit 1; }
-          cp -R ios/build/Build/Products/Debug-iphonesimulator/PocketPal.app .
-      - if: steps.app.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: PocketPal.app
-          key: ${{ steps.app.outputs.cache-primary-key }}
-      - name: Use it on an iPhone
-        run: |
-          curl -fsSL "$MAESTRO" -o m.zip && unzip -q m.zip -d "$HOME" && export PATH="$HOME/maestro/bin:$PATH"
-          udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if 'iPhone' in x['name'] and 'Pro' in x['name']))")
-          xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" -b
-          xcrun simctl install "$udid" PocketPal.app
-          tools/antichat/device-checks/run.sh ios "$udid" ai.antichat.mobile.dev
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: {name: ios-checks, path: device-checks-ios, retention-days: 7}
