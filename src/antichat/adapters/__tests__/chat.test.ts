@@ -413,6 +413,42 @@ describe('UpstreamChat: sending and streaming', () => {
     });
   });
 
+  it('fails when the question could not even be stored', async () => {
+    const {upstream, chat} = setup();
+    upstream.seed('c1', [upstream.user('Earlier question', 'u1')]);
+    upstream.open('c1');
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const send = jest
+      .spyOn(upstream, 'sendMessage')
+      .mockRejectedValue(new Error('disk full'));
+
+    await expect(chat.send('c1', {text: 'Q'})).rejects.toThrow('disk full');
+    await expect(chat.send(null, {text: 'Q'})).rejects.toThrow('disk full');
+
+    // The next one goes out as usual.
+    send.mockRestore();
+    warn.mockRestore();
+    const result = await chat.send('c1', {text: 'Again'});
+    expect(chat.messages('c1').map(view => view.text)).toEqual([
+      'Earlier question',
+      'Again',
+      '',
+    ]);
+    expect(result.conversationId).toBe('c1');
+  });
+
+  it('does not fail when the question is in the chat', async () => {
+    const {upstream, chat} = setup();
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    jest.spyOn(upstream, 'sendMessage').mockImplementation(async message => {
+      await upstream.addUserRow(message);
+      throw new Error('late');
+    });
+    const result = await chat.send(null, {text: 'Q'});
+    expect(chat.messages(result.conversationId)[0].text).toBe('Q');
+    warn.mockRestore();
+  });
+
   it('says it is working while the model loads', async () => {
     const {upstream, chat} = setup();
     upstream.seed('c1', [
