@@ -1,0 +1,59 @@
+# The phone test of pull request 4: quick back-to-back messages, and an old
+# message edited while a draft waits.
+appId: ${APP_ID}
+env:
+  TIMEOUT: 600000
+---
+- runFlow: _real.yaml
+- runFlow: ../../../../e2e/antichat/flows/_new-chat.yaml
+- runFlow:
+    file: ../../../../e2e/antichat/flows/_send.yaml
+    env:
+      TEXT: Name three fruits
+- extendedWaitUntil:
+    visible:
+      id: answer-text
+    timeout: 600000
+- runFlow: ../../../../e2e/antichat/flows/_answer-done.yaml
+- takeScreenshot: 20-first-answer
+# Straight on, while the app reads the chat ahead.
+- runFlow:
+    file: ../../../../e2e/antichat/flows/_send.yaml
+    env:
+      TEXT: Now three colours
+- waitForAnimationToEnd:
+    timeout: 1000
+- runFlow:
+    file: ../../../../e2e/antichat/flows/_send.yaml
+    env:
+      TEXT: And three animals
+- waitForAnimationToEnd:
+    timeout: 1000
+- runFlow: ../../../../e2e/antichat/flows/_answer-done.yaml
+- assertVisible: And three animals
+- takeScreenshot: 21-back-to-back
+# A draft waits while an old message is edited.
+- tapOn:
+    id: composer-input
+- inputText: half a thought
+- longPressOn: And three animals
+- tapOn: Edit message
+- assertVisible: Editing message
+- inputText: " please"
+- takeScreenshot: 22-editing
+- tapOn:
+    id: composer-send
+- extendedWaitUntil:
+    visible:
+      id: composer-input
+      text: half a thought
+    timeout: 30000
+- takeScreenshot: 23-draft-back
+- extendedWaitUntil:
+    visible: And three animals please
+    timeout: 60000
+- extendedWaitUntil:
+    visible:
+      id: answer-actions
+    timeout: 600000
+- takeScreenshot: 24-edited-answer

@@ -1,0 +1,22 @@
+# Starts the app on the real engine and gets past the first run.
+appId: ${APP_ID}
+---
+- launchApp:
+    appId: ${APP_ID}
+    stopApp: true
+    clearState: false
+    arguments:
+      RCT_jsLocation: 127.0.0.1:1
+      antichatBackend: real
+      antichatEffort: fast
+- extendedWaitUntil:
+    visible:
+      id: chat-shell|get-started
+    timeout: 180000
+- tapOn:
+    id: get-started
+    optional: true
+- extendedWaitUntil:
+    visible:
+      id: chat-shell
+    timeout: 60000

@@ -1,0 +1,21 @@
+# 300 more chats, then a cold start: the list is there and opens.
+appId: ${APP_ID}
+---
+- runFlow: _real.yaml
+- runFlow: ../../../../e2e/antichat/flows/_new-chat.yaml
+- runFlow:
+    file: ../../../../e2e/antichat/flows/_send.yaml
+    env:
+      TEXT: seedchats
+- extendedWaitUntil:
+    visible:
+      id: composer-input
+      text: seedchats
+    timeout: 300000
+- eraseText: 20
+- runFlow: _real.yaml
+- runFlow: ../../../../e2e/antichat/flows/_open-drawer.yaml
+- extendedWaitUntil:
+    visible: Seed 299
+    timeout: 30000
+- takeScreenshot: 30-list-after-restart

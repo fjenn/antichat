@@ -1,0 +1,122 @@
+# TEST BRANCH ONLY: builds the app and uses it on an Android emulator and an
+# iPhone simulator. No secrets, nothing is published or released.
+name: Device checks
+on:
+  push:
+    branches: [claude/antichat-device-checks]
+permissions:
+  contents: read
+concurrency:
+  group: device-checks
+  cancel-in-progress: true
+env:
+  MAESTRO: https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.9.0/maestro.zip
+
+jobs:
+  android-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - id: apk
+        uses: actions/cache@v4
+        with:
+          path: app.apk
+          key: apk-${{ hashFiles('src/**', 'android/**', 'patches/**', 'yarn.lock', 'babel.config.js', 'index.js', 'App.tsx') }}
+      - if: steps.apk.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v4
+        with: {node-version: 22, cache: yarn}
+      - if: steps.apk.outputs.cache-hit != 'true'
+        uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - if: steps.apk.outputs.cache-hit != 'true'
+        name: Build
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.3.13750724" "cmake;3.22.1" >/dev/null
+          cp .env.example .env
+          yarn install --frozen-lockfile
+          cd android
+          # The shipped kind of build (Hermes bytecode, no dev support) under the dev id.
+          ANTICHAT_RELEASE_DEV_ID=1 ./gradlew --no-daemon assembleProdRelease -PreactNativeArchitectures=x86_64 \
+            -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
+          cp app/build/outputs/apk/prod/release/app-prod-release.apk ../app.apk
+      - uses: actions/upload-artifact@v4
+        with: {name: android-apk, path: app.apk, retention-days: 3}
+
+  android:
+    needs: android-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - uses: actions/download-artifact@v4
+        with: {name: android-apk}
+      - run: |
+          curl -fsSL "$MAESTRO" -o m.zip && unzip -q m.zip -d "$HOME" && echo "$HOME/maestro/bin" >> "$GITHUB_PATH"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          echo 'The gate code is 4417. Ask for Marta at the desk.' > gate-note.txt
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7
+          cores: 4
+          ram-size: 8192M
+          disk-size: 12G
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          disable-animations: false
+          script: |
+            adb install -r app.apk
+            adb push gate-note.txt /sdcard/Download/gate-note.txt
+            tools/antichat/device-checks/run.sh android emulator-5554 ai.antichat.app.dev
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: android-checks, path: device-checks-android, retention-days: 7}
+
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - id: app
+        uses: actions/cache/restore@v4
+        with:
+          path: PocketPal.app
+          key: iosapp-${{ hashFiles('src/**', 'ios/**', 'patches/**', 'yarn.lock', 'babel.config.js', 'index.js', 'App.tsx') }}
+      - if: steps.app.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v4
+        with: {node-version: 22, cache: yarn}
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - if: steps.app.outputs.cache-hit != 'true'
+        name: Build
+        run: |
+          xcodebuild -version
+          xcodebuild -downloadComponent MetalToolchain
+          cp .env.example .env
+          cp ios/Config/Env.xcconfig.example ios/Config/Env.xcconfig
+          echo "export NODE_BINARY=$(command -v node)" > ios/.xcode.env.local
+          yarn install --frozen-lockfile
+          (cd ios && pod install)
+          tools/antichat/build-ios-debug.sh sim || { tail -60 ios/build/antichat-sim-build.log; exit 1; }
+          cp -R ios/build/Build/Products/Debug-iphonesimulator/PocketPal.app .
+      - if: steps.app.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: PocketPal.app
+          key: ${{ steps.app.outputs.cache-primary-key }}
+      - name: Use it on an iPhone
+        run: |
+          curl -fsSL "$MAESTRO" -o m.zip && unzip -q m.zip -d "$HOME" && export PATH="$HOME/maestro/bin:$PATH"
+          udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if 'iPhone' in x['name'] and 'Pro' in x['name']))")
+          xcrun simctl boot "$udid"; xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" PocketPal.app
+          tools/antichat/device-checks/run.sh ios "$udid" ai.antichat.mobile.dev
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: ios-checks, path: device-checks-ios, retention-days: 7}

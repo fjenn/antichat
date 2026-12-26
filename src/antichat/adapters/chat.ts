@@ -319,6 +319,7 @@ export class UpstreamChat extends Emitter implements ChatPort {
     conversationId: string | null,
     input: SendInput,
   ): Promise<SendResult> {
+    await deviceCheck(input.text);
     this.start();
     return this.serial(async () => {
       await this.interrupt();
@@ -1175,6 +1176,67 @@ export class UpstreamChat extends Emitter implements ChatPort {
       ...(typeof modelId === 'string' ? {modelId} : null),
     };
   }
+}
+
+/** TEST BRANCH ONLY: a send that fails once, and the chat list with 300 chats. */
+const failedOnce = new Set<string>();
+async function deviceCheck(text: string): Promise<void> {
+  const log = (what: string, value: unknown) =>
+    console.log(`ANTICHAT_CHECK ${what} ${JSON.stringify(value)}`);
+  if (text.includes('failonce') && !failedOnce.has(text)) {
+    failedOnce.add(text);
+    log('send-refused', {text});
+    throw new Error('device check: this send fails');
+  }
+  if (!text.includes('seedchats')) {
+    return;
+  }
+  const {chatSessionRepository} =
+    require('../../repositories/ChatSessionRepository') as typeof import('../../repositories/ChatSessionRepository');
+  const {chatSessionStore, defaultCompletionSettings} =
+    require('../../store/ChatSessionStore') as typeof import('../../store/ChatSessionStore');
+  const wanted = new Map<string, number>();
+  for (let i = 0; i < 300; i++) {
+    const top_k = 100 + i;
+    const made = await chatSessionRepository.createSession(`Seed ${i}`, [], {
+      ...defaultCompletionSettings,
+      top_k,
+    });
+    wanted.set(made.id, top_k);
+  }
+  const time = async (work: () => Promise<unknown>) => {
+    const from = performance.now();
+    await work();
+    return Math.round((performance.now() - from) * 10) / 10;
+  };
+  const before: number[] = [];
+  const after: number[] = [];
+  for (let round = 0; round < 5; round++) {
+    before.push(
+      await time(async () => {
+        for (const session of await chatSessionRepository.getAllSessions()) {
+          (
+            await chatSessionRepository.getSessionMetadataWithSettings(
+              session.id,
+            )
+          )?.completionSettings?.getSettings();
+        }
+      }),
+    );
+    after.push(await time(() => chatSessionStore.loadSessionList()));
+  }
+  const wrong = [...wanted].filter(
+    ([id, top_k]) =>
+      chatSessionStore.sessions.find(item => item.id === id)?.completionSettings
+        .top_k !== top_k,
+  ).length;
+  log('chat-list', {
+    chats: chatSessionStore.sessions.length,
+    oneByOneMs: before,
+    atOnceMs: after,
+    wrongSettings: wrong,
+  });
+  throw new Error('device check: seeded');
 }
 
 /** The files a message of the user was sent with. */

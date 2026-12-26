@@ -1,0 +1,76 @@
+# A send that fails gives back the words and the file; the next try sends both.
+appId: ${APP_ID}
+env:
+  TIMEOUT: 600000
+---
+- runFlow: _real.yaml
+- runFlow: ../../../../e2e/antichat/flows/_new-chat.yaml
+- tapOn:
+    id: composer-add
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn:
+          id: attach-files
+      - extendedWaitUntil:
+          visible: gate-note.txt
+          timeout: 30000
+      - tapOn: gate-note.txt
+      - tapOn:
+          text: OPEN|Open|SELECT|Select
+          optional: true
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: attach-photos
+      - waitForAnimationToEnd:
+          timeout: 8000
+      - takeScreenshot: 10-picker
+      - tapOn:
+          text: Photo, .*
+          index: 0
+      - tapOn:
+          text: Add|Done
+          optional: true
+- extendedWaitUntil:
+    visible:
+      id: composer-attachment
+    timeout: 60000
+- tapOn:
+    id: composer-input
+- inputText: What is the gate code failonce
+- extendedWaitUntil:
+    visible:
+      id: composer-send
+    timeout: 60000
+- takeScreenshot: 11-before-send
+- tapOn:
+    id: composer-send
+- extendedWaitUntil:
+    visible:
+      id: composer-attachment
+    timeout: 10000
+- takeScreenshot: 12-after-failed-send
+- assertVisible:
+    id: composer-input
+    text: What is the gate code failonce
+- assertNotVisible:
+    id: user-message
+- tapOn:
+    id: composer-send
+- extendedWaitUntil:
+    visible:
+      id: user-message
+    timeout: 60000
+- assertNotVisible:
+    id: composer-attachment
+- takeScreenshot: 13-sent
+- extendedWaitUntil:
+    visible:
+      id: answer-text
+    timeout: 600000
+- runFlow: ../../../../e2e/antichat/flows/_answer-done.yaml
+- takeScreenshot: 14-answer

@@ -1,0 +1,10 @@
+# New install: one tap, the real model downloads and loads.
+appId: ${APP_ID}
+---
+- runFlow: _real.yaml
+- takeScreenshot: 01-setup
+- extendedWaitUntil:
+    visible:
+      id: starter-.*
+    timeout: 1500000
+- takeScreenshot: 02-ready

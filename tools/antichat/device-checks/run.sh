@@ -1,0 +1,36 @@
+#!/bin/bash
+# TEST BRANCH ONLY. run.sh <android|ios> <device> <app id>
+set -uo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../../.." && pwd)"
+PLATFORM=$1 DEVICE=$2 APP=$3
+OUT="$ROOT/device-checks-$PLATFORM"; mkdir -p "$OUT/shots"
+export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
+if [ "$PLATFORM" = android ]; then
+  adb logcat -c; adb logcat -v time > "$OUT/device.log" & LOGPID=$!
+else
+  xcrun simctl spawn "$DEVICE" log stream --style compact --predicate 'process == "PocketPal"' > "$OUT/device.log" & LOGPID=$!
+fi
+FAILED=0
+check() { # name file backend rate
+  echo "::group::$1"
+  if maestro --device "$DEVICE" test -e APP_ID="$APP" -e METRO=127.0.0.1:1 -e BACKEND="$3" -e RATE="$4" \
+      --debug-output "$OUT/$1" "$2"; then R=PASS; else R=FAIL; FAILED=1; fi
+  echo "::endgroup::"
+  echo "RESULT $PLATFORM $1 $R" | tee -a "$OUT/results.txt"
+  find "$OUT/$1" -name '*.png' | while read -r f; do cp "$f" "$OUT/shots/$1-$(basename "$f")"; done
+}
+F="$HERE/flows"; E="$ROOT/e2e/antichat/flows"
+for name in ${CHECKS:-first-run failed-send long-chat relaunch}; do check "$name" "$F/$name.yaml" real 60; done
+for name in ${FAKE_CHECKS:-chat-send chat-actions chat-composer}; do
+  RATE=60; [ "$name" = chat-send ] && RATE=15
+  if [ "$PLATFORM" = android ]; then # a release build takes the backend at its next start
+    adb shell am start -W -a android.intent.action.VIEW -d "'pocketpal://hub/dev/backend/fake?rate=$RATE'" "$APP" >/dev/null; sleep 15
+    adb shell am force-stop "$APP"
+  fi
+  check "$name" "$E/$name.yaml" fake $RATE
+done
+kill $LOGPID 2>/dev/null
+echo "== from the app"; grep -o 'ANTICHAT_CHECK.*' "$OUT/device.log" | sort -u
+echo "== crashes"; grep -E "FATAL EXCEPTION|Fatal signal|ANR in $APP|Terminating app due to uncaught" -A12 "$OUT/device.log" | head -60
+echo "== results"; cat "$OUT/results.txt"
+exit $FAILED
