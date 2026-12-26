@@ -20,8 +20,12 @@ check() { # name file backend rate
   find "$OUT/$1" -name '*.png' | while read -r f; do cp "$f" "$OUT/shots/$1-$(basename "$f")"; done
 }
 F="$HERE/flows"; E="$ROOT/e2e/antichat/flows"
-for name in ${CHECKS:-first-run failed-send long-chat relaunch}; do check "$name" "$F/$name.yaml" real 60; done
+for name in ${CHECKS:-first-run failed-send long-chat relaunch}; do
+  check "$name" "$F/$name.yaml" real 60
+  if [ "$name" = first-run ] && [ $FAILED = 1 ]; then echo "no first run, nothing else can work"; FAKE_CHECKS=none; break; fi
+done
 for name in ${FAKE_CHECKS:-chat-send chat-actions chat-composer}; do
+  [ "$name" = none ] && break
   RATE=60; [ "$name" = chat-send ] && RATE=15
   if [ "$PLATFORM" = android ]; then # a release build takes the backend at its next start
     adb shell am start -W -a android.intent.action.VIEW -d "'pocketpal://hub/dev/backend/fake?rate=$RATE'" "$APP" >/dev/null; sleep 15
