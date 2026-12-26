@@ -32,5 +32,14 @@ done
 kill $LOGPID 2>/dev/null
 echo "== from the app"; grep -o 'ANTICHAT_CHECK.*' "$OUT/device.log" | sort -u
 echo "== crashes"; grep -E "FATAL EXCEPTION|Fatal signal|ANR in $APP|Terminating app due to uncaught" -A12 "$OUT/device.log" | head -60
+# Small pictures in the log itself: the artifacts cannot be opened from everywhere.
+echo "::group::pictures"
+for f in "$OUT"/shots/*.png; do
+  [ -f "$f" ] || continue
+  if [ "$PLATFORM" = ios ]; then sips -Z 900 -s format jpeg -s formatOptions 45 "$f" --out /tmp/p.jpg >/dev/null 2>&1
+  else convert "$f" -resize 420x -quality 45 /tmp/p.jpg; fi
+  echo "PICTURE $(basename "$f" .png | tr ' ' '_') $(base64 < /tmp/p.jpg | tr -d '\n')"
+done
+echo "::endgroup::"
 echo "== results"; cat "$OUT/results.txt"
 exit $FAILED
