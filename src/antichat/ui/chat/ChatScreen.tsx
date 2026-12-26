@@ -154,11 +154,15 @@ export const ChatScreen = observer(function Chat() {
           shellSession.open(result.conversationId);
         }
       } catch {
-        // Nothing was sent: the words go back to the chat they came from.
+        // Nothing was sent: the words and the files go back to the chat
+        // they came from.
         if (shellSession.activeConversationId === target) {
           composer.current?.setText(input.text);
         } else {
           drafts.set(target, input.text);
+        }
+        if (input.attachments?.length) {
+          ports.files.restore(target, input.attachments).catch(() => {});
         }
         toast.show({message: t('errors.send'), kind: 'error'});
       }

@@ -94,6 +94,8 @@ export function createFilesPort(engine: FilesEngine): AntichatFilesPort {
     private readonly byChat = new Map<string, DraftAttachment[]>();
     private readonly limits = new Map<string, FileLimit[]>();
     private temp = 0;
+    /** The files of the last message being marked as sent. */
+    private marking: Promise<void> = Promise.resolve();
 
     constructor() {
       super();
@@ -365,7 +367,7 @@ export function createFilesPort(engine: FilesEngine): AntichatFilesPort {
       }
       // Queued before the message's request is built, so a new chat finds
       // its files (`adoptDrafts`).
-      engine.store
+      this.marking = engine.store
         .markFilesSent(
           drafts
             .filter(draft => draft.state.status === 'ready')
@@ -378,6 +380,35 @@ export function createFilesPort(engine: FilesEngine): AntichatFilesPort {
           engine.remove(draft.attachment.id).catch(() => undefined);
         });
       this.set(conversationId ?? NEW_CHAT, []);
+    };
+
+    restore = async (
+      conversationId: string | null,
+      attachments: readonly AttachmentRef[],
+    ): Promise<void> => {
+      // Still being marked as sent: that comes first, or it would win.
+      await this.marking;
+      await engine.store
+        .markFilesUnsent(
+          attachments.map(attachment => attachment.id),
+          conversationId,
+        )
+        // A full disk may be why the message failed: the files still show.
+        .catch(() => undefined);
+      const back: DraftAttachment[] = [];
+      for (const attachment of attachments) {
+        const file = await engine.store.get(attachment.id);
+        if (file) {
+          back.push({attachment, state: stateOf(file)});
+        }
+      }
+      // What was added meanwhile stays.
+      const added = this.drafts(conversationId);
+      const here = new Set(added.map(draft => draft.attachment.id));
+      this.set(conversationId ?? NEW_CHAT, [
+        ...back.filter(draft => !here.has(draft.attachment.id)),
+        ...added,
+      ]);
     };
 
     /** Needs a photo-library module (CameraRoll); not in this build. */

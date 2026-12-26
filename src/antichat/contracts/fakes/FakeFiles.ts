@@ -125,6 +125,25 @@ export class FakeFiles extends Emitter implements FilesPort {
     this.clear(conversationId);
   }
 
+  async restore(
+    conversationId: string | null,
+    attachments: readonly AttachmentRef[],
+  ): Promise<void> {
+    this.byChat.set(conversationId ?? NEW_CHAT, [
+      ...attachments.map(
+        (attachment): DraftAttachment => ({
+          attachment,
+          state: {
+            status: 'ready',
+            mode: attachment.kind === 'image' ? 'vision' : 'inline',
+          },
+        }),
+      ),
+      ...this.drafts(conversationId),
+    ]);
+    this.emit();
+  }
+
   async recentPhotos(limit: number): Promise<AttachmentRef[]> {
     return Array.from({length: Math.min(limit, 4)}, (_, index) => ({
       ...SAMPLES.photos,

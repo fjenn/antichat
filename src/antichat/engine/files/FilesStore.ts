@@ -272,6 +272,19 @@ export class FilesStore {
     }
   }
 
+  /** The message did not go out: its files are drafts of that composer again. */
+  async markFilesUnsent(
+    ids: string[],
+    sessionId: string | null,
+  ): Promise<void> {
+    for (const id of ids) {
+      await this.db.run(
+        'UPDATE files SET message_id = NULL, session_id = ? WHERE id = ? AND message_id = ?',
+        [sessionId ?? DRAFT_SESSION, id, SENT],
+      );
+    }
+  }
+
   /** The answer these files were made in: its message shows their cards. */
   async attachTo(messageId: string, ids: string[]): Promise<void> {
     for (const id of ids) {

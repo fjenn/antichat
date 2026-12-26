@@ -39,6 +39,11 @@ export interface FilesPort extends Observable {
   clear(conversationId: string | null): void;
   /** The drafts went out with a message: they leave the composer and stay in the chat. */
   markSent(conversationId: string | null): void;
+  /** The message did not go out after all: its files return to the composer. */
+  restore(
+    conversationId: string | null,
+    attachments: readonly AttachmentRef[],
+  ): Promise<void>;
   /** The newest photos, for the quick row over the + button. */
   recentPhotos(limit: number): Promise<AttachmentRef[]>;
   /** Most attachments one message may carry. */

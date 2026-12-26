@@ -56,6 +56,11 @@ class Port extends Emitter implements FilesPort {
   markSent = (conversationId: string | null): void =>
     this.port?.markSent(conversationId);
 
+  restore = async (
+    conversationId: string | null,
+    attachments: readonly AttachmentRef[],
+  ): Promise<void> => this.port?.restore(conversationId, attachments);
+
   recentPhotos = async (limit: number) =>
     (await this.ready()).recentPhotos(limit);
 }
