@@ -16,7 +16,7 @@ jobs:
   ios:
     strategy:
       fail-fast: false
-      matrix: {os: [macos-26, macos-15]} # whichever Mac is free first
+      matrix: {os: [macos-26]}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
     steps:
@@ -25,7 +25,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: PocketPal.app
-          key: iosapp-${{ matrix.os }}-${{ hashFiles('src/**', 'ios/**', 'patches/**', 'yarn.lock', 'babel.config.js', 'index.js', 'App.tsx') }}
+          key: iosapp-${{ matrix.os }}-${{ hashFiles('docs/research/**', 'src/**', 'ios/**', 'patches/**', 'yarn.lock', 'babel.config.js', 'index.js', 'App.tsx') }}
       - if: steps.app.outputs.cache-hit != 'true'
         uses: actions/setup-node@v4
         with: {node-version: 22, cache: yarn}
