@@ -242,6 +242,25 @@ class ChatSessionRepository {
     };
   }
 
+  // ANTICHAT: the settings of every chat in one read, for the chat list.
+  async getCompletionSettingsBySession(): Promise<
+    Map<string, CompletionSetting>
+  > {
+    const rows = (await database.collections
+      .get('completion_settings')
+      .query()
+      .fetch()) as unknown as CompletionSetting[];
+
+    const bySession = new Map<string, CompletionSetting>();
+    for (const row of rows) {
+      // The first one counts, as in getSessionMetadataWithSettings.
+      if (!bySession.has(row.sessionId)) {
+        bySession.set(row.sessionId, row);
+      }
+    }
+    return bySession;
+  }
+
   // Create a new session
   async createSession(
     title: string,

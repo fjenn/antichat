@@ -62,6 +62,10 @@ message of every chat. One statement now tells which chats changed
 Node: 71 ms before, 0.5 ms plus 6 ms for the statement after. The first
 launch after the update still reads everything once.
 
+`ChatSessionStore.loadSessionList` read the settings of the chats one chat at
+a time. They now come in one read: 2 queries for the list instead of one plus
+one per chat (301 with 300 chats). The time this saves was not measured.
+
 ## Drawing
 
 Redraws of parts that had not changed:
@@ -73,7 +77,6 @@ Redraws of parts that had not changed:
 
 ## Not done
 
-- Settings are read per chat at launch (`ChatSessionStore.loadSessionList`).
 - The tools offered to the model change order with the words of a message,
   which costs cache. Changing that can change answers.
 - Thread count and flash attention on Android need a phone to measure.

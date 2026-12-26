@@ -17,6 +17,7 @@ import {waitFor} from '@testing-library/react-native';
 jest.spyOn(chatSessionRepository, 'getAllSessions');
 jest.spyOn(chatSessionRepository, 'getSessionById');
 jest.spyOn(chatSessionRepository, 'getSessionMetadataWithSettings');
+jest.spyOn(chatSessionRepository, 'getCompletionSettingsBySession');
 jest.spyOn(chatSessionRepository, 'createSession');
 jest.spyOn(chatSessionRepository, 'deleteSession');
 jest.spyOn(chatSessionRepository, 'deleteSessions');
@@ -63,17 +64,12 @@ describe('chatSessionStore', () => {
         }),
       };
 
-      const mockSessionData = {
-        session: mockSession,
-        completionSettings: mockCompletionSettings,
-      };
-
       (chatSessionRepository.getAllSessions as jest.Mock).mockResolvedValue([
         mockSession,
       ]);
       (
-        chatSessionRepository.getSessionMetadataWithSettings as jest.Mock
-      ).mockResolvedValue(mockSessionData);
+        chatSessionRepository.getCompletionSettingsBySession as jest.Mock
+      ).mockResolvedValue(new Map([['1', mockCompletionSettings]]));
 
       await chatSessionStore.loadSessionList();
 
@@ -82,9 +78,50 @@ describe('chatSessionStore', () => {
       expect(chatSessionStore.sessions[0].messages).toEqual([]);
       expect(chatSessionStore.sessions[0].messagesLoaded).toBe(false);
       expect(chatSessionRepository.getAllSessions).toHaveBeenCalled();
+      expect(chatSessionStore.sessions[0].completionSettings.temperature).toBe(
+        0.7,
+      );
+    });
+
+    it('reads the settings of all chats at once', async () => {
+      const ids = ['1', '2', '3'];
+      const settingsOf = (temperature: number) => ({
+        getSettings: () => ({...defaultCompletionSettings, temperature}),
+      });
+      (chatSessionRepository.getAllSessions as jest.Mock).mockResolvedValue(
+        ids.map(id => ({id, title: `Session ${id}`, date: '2026-01-01'})),
+      );
+      (
+        chatSessionRepository.getCompletionSettingsBySession as jest.Mock
+      ).mockResolvedValue(
+        new Map([
+          ['3', settingsOf(0.3)],
+          ['1', settingsOf(0.1)],
+        ]),
+      );
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+      await chatSessionStore.loadSessionList();
+
+      expect(
+        chatSessionStore.sessions.map(session => [
+          session.id,
+          session.completionSettings.temperature,
+        ]),
+      ).toEqual([
+        ['1', 0.1],
+        // Nothing stored for it: the defaults.
+        ['2', defaultCompletionSettings.temperature],
+        ['3', 0.3],
+      ]);
+      expect(warn).toHaveBeenCalledTimes(1);
+      warn.mockRestore();
+      expect(
+        chatSessionRepository.getCompletionSettingsBySession,
+      ).toHaveBeenCalledTimes(1);
       expect(
         chatSessionRepository.getSessionMetadataWithSettings,
-      ).toHaveBeenCalledWith('1');
+      ).not.toHaveBeenCalled();
     });
 
     it('handles database error gracefully', async () => {
@@ -2821,11 +2858,12 @@ describe('chatSessionStore', () => {
           session,
         ]);
         (
-          chatSessionRepository.getSessionMetadataWithSettings as jest.Mock
-        ).mockResolvedValue({
-          session,
-          completionSettings: {getSettings: () => defaultCompletionSettings},
-        });
+          chatSessionRepository.getCompletionSettingsBySession as jest.Mock
+        ).mockResolvedValue(
+          new Map([
+            [session.id, {getSettings: () => defaultCompletionSettings}],
+          ]),
+        );
 
         await chatSessionStore.loadSessionList();
       };

@@ -51,6 +51,11 @@ class ChatSessionRepository {
     };
   }
 
+  // Get the settings of every session in one read
+  async getCompletionSettingsBySession() {
+    return new Map(); // Mock: no sessions, no settings
+  }
+
   // Create a new session
   async createSession(
     title,

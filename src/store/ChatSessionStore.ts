@@ -268,27 +268,23 @@ class ChatSessionStore {
     this.flushStreamingPersist();
     try {
       const sessions = await chatSessionRepository.getAllSessions();
+      // ANTICHAT: one read for all chats, not two per chat. After the
+      // sessions, so that a chat in the list has its settings here.
+      const settingsBySession =
+        await chatSessionRepository.getCompletionSettingsBySession();
 
       // Convert to SessionMetaData format
       const sessionMetadata: SessionMetaData[] = [];
 
       for (const session of sessions) {
-        // Use metadata-only method instead of full getSessionById
-        const sessionData =
-          await chatSessionRepository.getSessionMetadataWithSettings(
-            session.id,
-          );
-        if (!sessionData) {
-          continue;
-        }
-
         // DON'T load messages - leave array empty
         const messages: MessageType.Any[] = [];
 
         // Handle case where completionSettings might be null
         let completionSettings = defaultCompletionSettings;
-        if (sessionData.completionSettings) {
-          completionSettings = sessionData.completionSettings.getSettings();
+        const storedSettings = settingsBySession.get(session.id);
+        if (storedSettings) {
+          completionSettings = storedSettings.getSettings();
         } else {
           console.warn(
             `No completion settings found for session ${session.id}, using defaults`,
