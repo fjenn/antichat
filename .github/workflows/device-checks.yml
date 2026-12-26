@@ -23,27 +23,43 @@ jobs:
         with:
           path: app.apk
           key: apk-${{ hashFiles('src/**', 'android/**', 'patches/**', 'yarn.lock', 'babel.config.js', 'index.js', 'App.tsx') }}
-      - if: steps.apk.outputs.cache-hit != 'true'
-        uses: actions/setup-node@v4
+          restore-keys: apk-
+      - uses: actions/setup-node@v4
         with: {node-version: 22, cache: yarn}
-      - if: steps.apk.outputs.cache-hit != 'true'
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: 17}
-      - if: steps.apk.outputs.cache-hit != 'true'
+      - name: Key
+        run: |
+          # A throwaway test key: the repo has none.
+          keytool -genkeypair -keystore android/app/debug.keystore -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Device check"
+          cp .env.example .env
+      - if: steps.apk.outputs.cache-matched-key == ''
         name: Build
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.3.13750724" "cmake;3.22.1" >/dev/null
-          cp .env.example .env
           yarn install --frozen-lockfile
-          # A throwaway test key: the repo has none.
-          keytool -genkeypair -keystore android/app/debug.keystore -storepass android -keypass android \
-            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Device check"
           cd android
           # The shipped kind of build (Hermes bytecode, no dev support) under the dev id.
           ANTICHAT_RELEASE_DEV_ID=1 ./gradlew --no-daemon assembleProdRelease -PreactNativeArchitectures=x86_64 \
             -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=1g"
           cp app/build/outputs/apk/prod/release/app-prod-release.apk ../app.apk
+      - if: steps.apk.outputs.cache-matched-key != '' && steps.apk.outputs.cache-hit != 'true'
+        name: New JavaScript in the built app
+        run: |
+          yarn install --frozen-lockfile --ignore-scripts && npx patch-package --error-on-fail
+          mkdir -p assets res
+          npx react-native bundle --platform android --dev false --minify false --entry-file index.js \
+            --bundle-output raw.js --assets-dest res
+          H=$(find node_modules/hermes-compiler node_modules/react-native/sdks -path '*linux64-bin/hermesc' | head -1)
+          "$H" -emit-binary -O -w -out assets/index.android.bundle raw.js
+          zip -d app.apk assets/index.android.bundle 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/MANIFEST.MF' || true
+          zip -0 app.apk assets/index.android.bundle
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/zipalign" -p -f 4 app.apk aligned.apk
+          "$BT/apksigner" sign --ks android/app/debug.keystore --ks-pass pass:android --key-pass pass:android --out app.apk aligned.apk
+          "$BT/apksigner" verify app.apk && ls -la app.apk assets
       - uses: actions/upload-artifact@v4
         with: {name: android-apk, path: app.apk, retention-days: 3}
 
@@ -61,6 +77,7 @@ jobs:
           curl -fsSL "$MAESTRO" -o m.zip && unzip -q m.zip -d "$HOME" && echo "$HOME/maestro/bin" >> "$GITHUB_PATH"
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          command -v convert || sudo apt-get install -y imagemagick >/dev/null
           echo 'The gate code is 4417. Ask for Marta at the desk.' > gate-note.txt
       - uses: reactivecircus/android-emulator-runner@v2
         with:
