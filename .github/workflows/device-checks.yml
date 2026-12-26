@@ -65,8 +65,18 @@ jobs:
 
   android:
     needs: android-build
+    strategy:
+      fail-fast: false
+      matrix:
+        # The newest emulator quits by itself soon after a model is loaded.
+        include:
+          - {name: api34, api: 34, gpu: swiftshader_indirect, cores: 4}
+          - {name: older, api: 35, gpu: swiftshader_indirect, cores: 4, older: true}
+          - {name: swangle, api: 35, gpu: swangle_indirect, cores: 4}
+          - {name: twocores, api: 35, gpu: swiftshader_indirect, cores: 2}
+    name: android ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -79,16 +89,22 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           command -v convert || sudo apt-get install -y imagemagick >/dev/null
           echo 'The gate code is 4417. Ask for Marta at the desk.' > gate-note.txt
+      - if: matrix.older
+        run: |
+          for b in 13701740 13610412 13278158 12414864 12038310 11237101; do
+            if curl -fsIL -o /dev/null "https://dl.google.com/android/repository/emulator-linux_x64-$b.zip"; then echo "found $b"; echo "EMU=$b" >> "$GITHUB_ENV"; break; fi
+          done
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: ${{ matrix.api }}
+          emulator-build: ${{ env.EMU }}
           arch: x86_64
           target: google_apis
           profile: pixel_7
-          cores: 4
+          cores: ${{ matrix.cores }}
           ram-size: 6144M
           disk-size: 12G
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -no-snapshot
           disable-animations: false
           script: |
             adb install -r app.apk
@@ -96,5 +112,5 @@ jobs:
             tools/antichat/device-checks/run.sh android emulator-5554 ai.antichat.app.dev
       - if: always()
         uses: actions/upload-artifact@v4
-        with: {name: android-checks, path: device-checks-android, retention-days: 7}
+        with: {name: 'android-checks-${{ matrix.name }}', path: device-checks-android, retention-days: 7}
 

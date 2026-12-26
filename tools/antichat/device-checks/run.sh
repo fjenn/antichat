@@ -36,6 +36,7 @@ for name in ${FAKE_CHECKS:-chat-send chat-actions chat-composer}; do
   check "$name" "$E/$name.yaml" fake $RATE
 done
 kill $LOGPID ${HOSTPID:-} 2>/dev/null
+find /tmp -maxdepth 4 -iname "*crash*" 2>/dev/null | head; ls -la /tmp | head -30
 if [ "$PLATFORM" = android ]; then
   echo "== the machine"; tail -40 "$OUT/host.log"; sudo dmesg | grep -iE 'oom|killed|segfault|trap' | tail
   echo "== last device lines"; tail -25 "$OUT/device.log" | cut -c1-220
