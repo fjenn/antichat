@@ -543,6 +543,8 @@ export class UpstreamChat extends Emitter implements ChatPort {
       };
       this.run = run;
 
+      const askedBefore = this.lastQuestion()?.id;
+      let failure: unknown;
       let announce: (turnId: string | null) => void = noop;
       const created = new Promise<string | null>(resolve => {
         announce = resolve;
@@ -558,6 +560,7 @@ export class UpstreamChat extends Emitter implements ChatPort {
         })
         .then(noop, error => {
           console.warn('[antichat] send failed', error);
+          failure = error ?? new Error('send failed');
         })
         .then(() => {
           run.ended = true;
@@ -571,7 +574,12 @@ export class UpstreamChat extends Emitter implements ChatPort {
       const turnId = await created;
       const sessionId = this.upstream.activeSessionId() ?? run.sessionId;
       const views = this.mapSession(sessionId).views;
-      const lastUser = [...views].reverse().find(view => view.role === 'user');
+      const lastUser = this.lastQuestion();
+      if (turnId === null && failure && lastUser?.id === askedBefore) {
+        // It failed before the question was stored: nothing in the chat shows
+        // it, so the caller has to give the words and files back.
+        throw failure;
+      }
       const lastView = views[views.length - 1];
       return {
         conversationId: sessionId,
@@ -584,6 +592,16 @@ export class UpstreamChat extends Emitter implements ChatPort {
         this.sync();
       }
     }
+  }
+
+  /** The newest message of the user in the open chat. */
+  private lastQuestion(): ChatMessageView | undefined {
+    const sessionId = this.upstream.activeSessionId();
+    return sessionId
+      ? [...this.mapSession(sessionId).views]
+          .reverse()
+          .find(view => view.role === 'user')
+      : undefined;
   }
 
   /** The run is over: record what only this adapter knows about it. */
