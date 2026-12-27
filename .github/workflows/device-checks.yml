@@ -68,12 +68,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The newest emulator quits by itself soon after a model is loaded.
         include:
-          - {name: api34, api: 34, gpu: swiftshader_indirect, cores: 4}
-          - {name: older, api: 35, gpu: swiftshader_indirect, cores: 4, older: true}
-          - {name: swangle, api: 35, gpu: swangle_indirect, cores: 4}
-          - {name: twocores, api: 35, gpu: swiftshader_indirect, cores: 2}
+          - {name: failed-send, checks: first-run failed-send, fake: none}
+          - {name: long-chat, checks: first-run long-chat, fake: none}
+          - {name: relaunch, checks: first-run relaunch, fake: none}
+          - {name: scripted, checks: first-run, fake: chat-send chat-actions chat-composer}
     name: android ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -89,22 +88,18 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           command -v convert || sudo apt-get install -y imagemagick >/dev/null
           echo 'The gate code is 4417. Ask for Marta at the desk.' > gate-note.txt
-      - if: matrix.older
-        run: |
-          for b in 13701740 13610412 13278158 12414864 12038310 11237101; do
-            if curl -fsIL -o /dev/null "https://dl.google.com/android/repository/emulator-linux_x64-$b.zip"; then echo "found $b"; echo "EMU=$b" >> "$GITHUB_ENV"; break; fi
-          done
+      # swiftshader_indirect quits by itself soon after a model is loaded
       - uses: reactivecircus/android-emulator-runner@v2
+        env: {CHECKS: "${{ matrix.checks }}", FAKE_CHECKS: "${{ matrix.fake }}"}
         with:
-          api-level: ${{ matrix.api }}
-          emulator-build: ${{ env.EMU }}
+          api-level: 35
           arch: x86_64
           target: google_apis
           profile: pixel_7
-          cores: ${{ matrix.cores }}
+          cores: 4
           ram-size: 6144M
           disk-size: 12G
-          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -no-snapshot
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -no-snapshot
           disable-animations: false
           script: |
             adb install -r app.apk
