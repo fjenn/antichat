@@ -85,7 +85,7 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           command -v convert || sudo apt-get install -y imagemagick >/dev/null
           echo 'The gate code is 4417. Ask for Marta at the desk.' > gate-note.txt
-      # swangle_indirect for checks that load a model: this one is quicker but quits then
+      # with swiftshader_indirect the emulator quits by itself
       - uses: reactivecircus/android-emulator-runner@v2
         env: {CHECKS: "${{ matrix.checks }}", FAKE_CHECKS: "${{ matrix.fake }}"}
         with:
@@ -96,7 +96,7 @@ jobs:
           cores: 4
           ram-size: 6144M
           disk-size: 12G
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -no-snapshot
           disable-animations: false
           script: |
             adb install -r app.apk
