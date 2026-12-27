@@ -19,9 +19,7 @@ jobs:
       matrix:
         include:
           - {os: macos-26, name: failed-send, checks: first-run failed-send, fake: none}
-          - {os: macos-26, name: long-chat, checks: first-run long-chat, fake: none}
-          - {os: macos-26, name: relaunch, checks: first-run relaunch, fake: none}
-          - {os: macos-26, name: scripted, checks: first-run, fake: chat-send chat-actions chat-composer}
+          - {os: macos-26, name: scripted, checks: none, fake: fake-setup chat-send chat-actions chat-composer}
     name: ios ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180

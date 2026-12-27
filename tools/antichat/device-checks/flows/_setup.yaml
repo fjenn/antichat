@@ -8,27 +8,54 @@ appId: ${APP_ID}
       id: pick-name
     timeout: 60000
 - takeScreenshot: 01-pick
-- tapOn:
-    id: pick-download
-- extendedWaitUntil:
-    visible:
-      id: extras-download
-    timeout: 30000
-- tapOn:
-    id: extras-dictation-toggle
-    optional: true
-- waitForAnimationToEnd:
-    timeout: 2000
-- takeScreenshot: 02-extras
-- tapOn:
-    id: extras-download
-- waitForAnimationToEnd:
-    timeout: 8000
-- takeScreenshot: 03-downloading
-- extendedWaitUntil:
-    visible:
-      id: wait-start
-    timeout: 900000
-- takeScreenshot: 04-downloaded
-- tapOn:
-    id: wait-start
+# GitHub's Mac has 7 GB: the model picked for an iPhone does not fit next to
+# the simulator, so a small one from the list.
+- runFlow:
+    when:
+      true: ${SMALL == 'yes'}
+    commands:
+      - tapOn:
+          id: pick-other
+      - extendedWaitUntil:
+          visible: Llama 3.2 1B
+          timeout: 30000
+      - tapOn:
+          id: model-download-.*
+          rightOf: Llama 3.2 1B
+      - waitForAnimationToEnd:
+          timeout: 5000
+      - takeScreenshot: 03-small-downloading
+      - extendedWaitUntil:
+          visible:
+            id: model-in-use-.*
+          timeout: 900000
+      - takeScreenshot: 04-small-in-use
+      - runFlow: ../../../../e2e/antichat/flows/_back.yaml
+- runFlow:
+    when:
+      true: ${SMALL != 'yes'}
+    commands:
+      - tapOn:
+          id: pick-download
+      - extendedWaitUntil:
+          visible:
+            id: extras-download
+          timeout: 30000
+      - tapOn:
+          id: extras-dictation-toggle
+          optional: true
+      - waitForAnimationToEnd:
+          timeout: 2000
+      - takeScreenshot: 02-extras
+      - tapOn:
+          id: extras-download
+      - waitForAnimationToEnd:
+          timeout: 8000
+      - takeScreenshot: 03-downloading
+      - extendedWaitUntil:
+          visible:
+            id: wait-start
+          timeout: 900000
+      - takeScreenshot: 04-downloaded
+      - tapOn:
+          id: wait-start

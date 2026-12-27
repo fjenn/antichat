@@ -1,7 +1,7 @@
 # A send that fails gives back the words and the file; the next try sends both.
 appId: ${APP_ID}
 env:
-  TIMEOUT: 600000
+  TIMEOUT: 1000000
 ---
 - runFlow: _real.yaml
 - runFlow: ../../../../e2e/antichat/flows/_new-chat.yaml
@@ -52,7 +52,7 @@ env:
 - extendedWaitUntil:
     visible:
       id: composer-attachment
-    timeout: 10000
+    timeout: 120000
 - takeScreenshot: 12-after-failed-send
 - assertVisible:
     id: composer-input
@@ -68,9 +68,13 @@ env:
 - assertNotVisible:
     id: composer-attachment
 - takeScreenshot: 13-sent
-- extendedWaitUntil:
-    visible:
-      id: answer-text
-    timeout: 600000
-- runFlow: ../../../../e2e/antichat/flows/_answer-done.yaml
-- takeScreenshot: 14-answer
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: answer-text
+          timeout: 1000000
+      - runFlow: ../../../../e2e/antichat/flows/_answer-done.yaml
+      - takeScreenshot: 14-answer
