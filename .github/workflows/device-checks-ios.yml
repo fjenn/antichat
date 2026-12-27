@@ -16,7 +16,13 @@ jobs:
   ios:
     strategy:
       fail-fast: false
-      matrix: {os: [macos-26]}
+      matrix:
+        include:
+          - {os: macos-26, name: failed-send, checks: first-run failed-send, fake: none}
+          - {os: macos-26, name: long-chat, checks: first-run long-chat, fake: none}
+          - {os: macos-26, name: relaunch, checks: first-run relaunch, fake: none}
+          - {os: macos-26, name: scripted, checks: first-run, fake: chat-send chat-actions chat-composer}
+    name: ios ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
     steps:
@@ -59,6 +65,7 @@ jobs:
           ls -la PocketPal.app/main.jsbundle
           codesign --force --sign - PocketPal.app || true
       - name: Use it on an iPhone
+        env: {CHECKS: "${{ matrix.checks }}", FAKE_CHECKS: "${{ matrix.fake }}"}
         run: |
           curl -fsSL "$MAESTRO" -o m.zip && unzip -q m.zip -d "$HOME" && export PATH="$HOME/maestro/bin:$PATH"
           udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if 'iPhone' in x['name'] and 'Pro' in x['name']))")
@@ -67,4 +74,4 @@ jobs:
           tools/antichat/device-checks/run.sh ios "$udid" ai.antichat.mobile.dev
       - if: always()
         uses: actions/upload-artifact@v4
-        with: {name: 'ios-checks-${{ matrix.os }}', path: device-checks-ios, retention-days: 7}
+        with: {name: 'ios-checks-${{ matrix.name }}', path: device-checks-ios, retention-days: 7}
