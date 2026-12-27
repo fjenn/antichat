@@ -54,7 +54,7 @@ done
 SMALL=no
 for name in ${FAKE_CHECKS:-fake-setup chat-send chat-actions chat-composer}; do
   [ "$name" = none ] && break
-  RATE=60; [ "$name" = chat-send ] && RATE=15
+  RATE=60; [ "$name" = chat-send ] && RATE=4
   if [ "$PLATFORM" = android ]; then # a release build takes the backend at its next start
     adb shell am start -W -a android.intent.action.VIEW -d "'pocketpal://hub/dev/backend/fake?rate=$RATE'" "$APP" >/dev/null; sleep 15
     adb shell am force-stop "$APP"
