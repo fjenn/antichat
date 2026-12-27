@@ -22,7 +22,7 @@ env:
           optional: true
 - runFlow:
     when:
-      platform: iOS
+      true: ${maestro.platform == 'ios' && KIND == 'photo'}
     commands:
       - tapOn:
           id: attach-photos
@@ -35,10 +35,35 @@ env:
       - tapOn:
           text: Add|Done
           optional: true
+- runFlow:
+    when:
+      true: ${maestro.platform == 'ios' && KIND == 'file'}
+    commands:
+      - tapOn:
+          id: attach-files
+      - waitForAnimationToEnd:
+          timeout: 8000
+      - takeScreenshot: 10-picker
+      - tapOn:
+          text: Browse
+          optional: true
+      - tapOn:
+          text: On My iPhone
+          optional: true
+      - waitForAnimationToEnd:
+          timeout: 4000
+      - takeScreenshot: 10-picker-folder
+      - tapOn: gate-note.*
+      - tapOn:
+          text: Open
+          optional: true
 - extendedWaitUntil:
     visible:
       id: composer-attachment
     timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 10-attached
 - tapOn:
     id: composer-input
 - inputText: What is the gate code failonce

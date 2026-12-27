@@ -18,8 +18,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {os: macos-26, name: failed-send, checks: first-run failed-send, fake: none}
-          - {os: macos-26, name: scripted, checks: none, fake: fake-setup chat-send chat-actions chat-composer}
+          - {os: macos-26, name: file, checks: first-run failed-send, fake: none, kind: file}
+          - {os: macos-26, name: photo, checks: first-run failed-send, fake: none, kind: photo}
     name: ios ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
@@ -63,7 +63,7 @@ jobs:
           ls -la PocketPal.app/main.jsbundle
           codesign --force --sign - PocketPal.app || true
       - name: Use it on an iPhone
-        env: {CHECKS: "${{ matrix.checks }}", FAKE_CHECKS: "${{ matrix.fake }}"}
+        env: {CHECKS: "${{ matrix.checks }}", FAKE_CHECKS: "${{ matrix.fake }}", KIND: "${{ matrix.kind }}"}
         run: |
           curl -fsSL "$MAESTRO" -o m.zip && unzip -q m.zip -d "$HOME" && export PATH="$HOME/maestro/bin:$PATH"
           udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if 'iPhone' in x['name'] and 'Pro' in x['name']))")

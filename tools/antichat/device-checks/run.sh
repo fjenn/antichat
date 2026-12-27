@@ -26,7 +26,7 @@ pictures() { # small pictures in the log itself: the artifacts cannot be opened 
 }
 check() { # name file backend rate
   echo "::group::$1"
-  if limit 1200 maestro --device "$DEVICE" test -e APP_ID="$APP" -e METRO=127.0.0.1:1 -e BACKEND="$3" -e RATE="$4" -e SMALL="$SMALL" \
+  if limit 1200 maestro --device "$DEVICE" test -e APP_ID="$APP" -e METRO=127.0.0.1:1 -e BACKEND="$3" -e RATE="$4" -e SMALL="$SMALL" -e KIND="${KIND:-file}" \
       --debug-output "$OUT/$1" "$2"; then R=PASS; else R=FAIL; FAILED=1; fi
   echo "::endgroup::"
   echo "RESULT $PLATFORM $1 $R" | tee -a "$OUT/results.txt"
@@ -42,6 +42,15 @@ if [ "$PLATFORM" = android ]; then # sometimes the emulator starts without a net
     echo "waiting for the network"; [ $try = 3 ] && adb shell 'svc wifi disable; sleep 3; svc wifi enable'; sleep 15
   done
 fi
+if [ "$PLATFORM" = ios ]; then
+  xcrun simctl addmedia "$DEVICE" "$HERE/gate-note.png"
+  xcrun simctl launch "$DEVICE" com.apple.DocumentsApp; sleep 25; xcrun simctl terminate "$DEVICE" com.apple.DocumentsApp
+  for d in "$HOME/Library/Developer/CoreSimulator/Devices/$DEVICE/data/Containers/Shared/AppGroup"/*/; do
+    if plutil -p "$d/.com.apple.mobile_container_manager.metadata.plist" | grep -q FileProvider.LocalStorage; then
+      mkdir -p "$d/File Provider Storage"; echo 'The gate code is 4417. Ask for Marta at the desk.' > "$d/File Provider Storage/gate-note.txt"; echo "note put in $d"
+    fi
+  done
+fi
 if [ "$PLATFORM" = ios ]; then # a Mac that just started a simulator is busy for minutes; taps get lost
   for try in $(seq 1 20); do sysctl -n vm.loadavg; [ "$(sysctl -n vm.loadavg | awk '{print ($2 < 6)}')" = 1 ] && break; sleep 15; done
 fi
@@ -54,7 +63,7 @@ done
 SMALL=no
 for name in ${FAKE_CHECKS:-fake-setup chat-send chat-actions chat-composer}; do
   [ "$name" = none ] && break
-  RATE=60; [ "$name" = chat-send ] && RATE=15
+  RATE=60; [ "$name" = chat-send ] && RATE=4
   if [ "$PLATFORM" = android ]; then # a release build takes the backend at its next start
     adb shell am start -W -a android.intent.action.VIEW -d "'pocketpal://hub/dev/backend/fake?rate=$RATE'" "$APP" >/dev/null; sleep 15
     adb shell am force-stop "$APP"

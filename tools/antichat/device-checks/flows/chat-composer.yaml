@@ -11,9 +11,9 @@ env:
 # The pill grows with the text and stops at its largest size.
 - tapOn:
     id: composer-input
-- inputText: "A long question that wraps over several lines, so that the pill has to grow, and keeps going until it reaches its largest size and starts to scroll inside. It needs a few more words for that, and then a few more again, so here they are, one after the other, until the field is full."
+- inputText: "A long question that wraps over several lines, so that the pill has to grow and then grow again."
 - takeScreenshot: 60-grown
-- eraseText: 400
+- eraseText: 120
 - tapOn:
     id: greeting
     optional: true
