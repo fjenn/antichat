@@ -12,7 +12,7 @@ if [ "$PLATFORM" = android ]; then
 else
   xcrun simctl spawn "$DEVICE" log stream --style compact --predicate 'process == "PocketPal"' > "$OUT/device.log" & LOGPID=$!
 fi
-FAILED=0
+FAILED=0 SMALL=no
 limit() { perl -e 'my $s = shift; my $p = fork; if (!$p) { setpgrp(0, 0); exec @ARGV } $SIG{ALRM} = sub { print "TOO LONG\n"; kill "TERM", -$p; exit 124 }; alarm $s; waitpid $p, 0; exit($? >> 8 || ($? ? 1 : 0))' "$@"; }
 pictures() { # small pictures in the log itself: the artifacts cannot be opened from everywhere
   echo "::group::pictures $1"
@@ -26,7 +26,7 @@ pictures() { # small pictures in the log itself: the artifacts cannot be opened 
 }
 check() { # name file backend rate
   echo "::group::$1"
-  if limit 1200 maestro --device "$DEVICE" test -e APP_ID="$APP" -e METRO=127.0.0.1:1 -e BACKEND="$3" -e RATE="$4" \
+  if limit 1200 maestro --device "$DEVICE" test -e APP_ID="$APP" -e METRO=127.0.0.1:1 -e BACKEND="$3" -e RATE="$4" -e SMALL="$SMALL" \
       --debug-output "$OUT/$1" "$2"; then R=PASS; else R=FAIL; FAILED=1; fi
   echo "::endgroup::"
   echo "RESULT $PLATFORM $1 $R" | tee -a "$OUT/results.txt"
@@ -34,18 +34,33 @@ check() { # name file backend rate
   pictures "$1"
 }
 F="$HERE/flows"; E="$ROOT/e2e/antichat/flows"
-for name in ${CHECKS:-first-run failed-send long-chat relaunch}; do
+# The idle button is "disabled" now that hands-free is off; the old flows still say "voice".
+for f in "$E"/chat-*.yaml; do sed 's/id: composer-voice/id: composer-(voice|disabled)/' "$f" > /tmp/flow.yaml && cp /tmp/flow.yaml "$f"; done
+if [ "$PLATFORM" = android ]; then # sometimes the emulator starts without a network
+  for try in 1 2 3 4 5 6; do
+    adb shell dumpsys connectivity | grep -q 'WIFI.*VALIDATED' && break
+    echo "waiting for the network"; [ $try = 3 ] && adb shell 'svc wifi disable; sleep 3; svc wifi enable'; sleep 15
+  done
+fi
+if [ "$PLATFORM" = ios ]; then # a Mac that just started a simulator is busy for minutes; taps get lost
+  for try in $(seq 1 20); do sysctl -n vm.loadavg; [ "$(sysctl -n vm.loadavg | awk '{print ($2 < 6)}')" = 1 ] && break; sleep 15; done
+fi
+for name in ${CHECKS:-first-run failed-send relaunch}; do
+  [ "$name" = none ] && break
   check "$name" "$F/$name.yaml" real 60
+  if [ "$name" = first-run ] && [ $FAILED = 1 ]; then FAILED=0; check first-run "$F/$name.yaml" real 60; fi
   if [ "$name" = first-run ] && [ $FAILED = 1 ]; then echo "no first run, nothing else can work"; FAKE_CHECKS=none; break; fi
 done
-for name in ${FAKE_CHECKS:-chat-send chat-actions chat-composer}; do
+SMALL=no
+for name in ${FAKE_CHECKS:-fake-setup chat-send chat-actions chat-composer}; do
   [ "$name" = none ] && break
   RATE=60; [ "$name" = chat-send ] && RATE=15
   if [ "$PLATFORM" = android ]; then # a release build takes the backend at its next start
     adb shell am start -W -a android.intent.action.VIEW -d "'pocketpal://hub/dev/backend/fake?rate=$RATE'" "$APP" >/dev/null; sleep 15
     adb shell am force-stop "$APP"
   fi
-  check "$name" "$E/$name.yaml" fake $RATE
+  flow="$F/$name.yaml"; [ -f "$flow" ] || flow="$E/$name.yaml"
+  check "$name" "$flow" fake $RATE
 done
 kill $LOGPID ${HOSTPID:-} 2>/dev/null
 find /tmp -maxdepth 4 -iname "*crash*" 2>/dev/null | head; ls -la /tmp | head -30

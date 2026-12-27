@@ -1,0 +1,27 @@
+# The scripted engine, past the first run.
+appId: ${APP_ID}
+---
+- launchApp:
+    appId: ${APP_ID}
+    stopApp: true
+    clearState: false
+    arguments:
+      RCT_jsLocation: 127.0.0.1:1
+      antichatBackend: fake
+      antichatFakeRate: 60
+      antichatEffort: fast
+- extendedWaitUntil:
+    visible:
+      id: composer-input|get-started
+    timeout: 180000
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow:
+    when:
+      visible:
+        id: get-started
+    file: _setup.yaml
+- extendedWaitUntil:
+    visible:
+      id: composer-input
+    timeout: 60000
