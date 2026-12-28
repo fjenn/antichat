@@ -96,8 +96,8 @@ android {
         applicationId "ai.antichat.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 23
-        versionName "1.0.12"
+        versionCode 25
+        versionName "1.0.14"
         ndk {
             // The chips asked for (release builds: arm64 only, about 30 MB smaller).
             abiFilters(*((findProperty("reactNativeArchitectures") ?: "arm64-v8a,x86_64").toString().split(",")))

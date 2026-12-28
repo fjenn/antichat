@@ -4,6 +4,7 @@ import DeviceInfo from 'react-native-device-info';
 import {readDeviceSignals} from '../../../../services/deviceRules/signals';
 import NativeHardwareInfo from '../../../../specs/NativeHardwareInfo';
 
+import {readFreeStorageBytes} from './freeStorage';
 import {DeviceSnapshot} from './types';
 
 const orUndefined = async <T>(
@@ -27,7 +28,7 @@ export async function readDeviceSnapshot(): Promise<DeviceSnapshot> {
   const [availableBytes, freeStorageBytes, isEmulator, gpu] = await Promise.all(
     [
       orUndefined(() => NativeHardwareInfo.getAvailableMemory()),
-      orUndefined(() => DeviceInfo.getFreeDiskStorage()),
+      readFreeStorageBytes().then(free => free ?? undefined),
       orUndefined(() => DeviceInfo.isEmulator()),
       platform === 'android'
         ? orUndefined(() => NativeHardwareInfo.getGPUInfo())
