@@ -15,6 +15,20 @@ appId: ${APP_ID}
     timeout: 180000
 - waitForAnimationToEnd:
     timeout: 5000
+# The kept native build says 1.0.12, so the app offers the newer release.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: Update available
+          timeout: 15000
+          optional: true
+      - tapOn:
+          text: Later
+          optional: true
+      - waitForAnimationToEnd:
+          timeout: 3000
 - runFlow:
     when:
       visible:
