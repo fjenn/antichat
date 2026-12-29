@@ -39,8 +39,10 @@ async function readRealDevice(): Promise<DeviceSnapshot> {
 }
 
 async function readRealFreeStorage(): Promise<number> {
-  const DeviceInfo = require('react-native-device-info').default;
-  return DeviceInfo.getFreeDiskStorage();
+  const {
+    readFreeStorageBytes,
+  } = require('../../../engine/models/device/freeStorage');
+  return (await readFreeStorageBytes()) ?? 0;
 }
 
 /**
