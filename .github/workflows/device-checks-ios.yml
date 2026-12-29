@@ -19,7 +19,8 @@ jobs:
       matrix:
         include:
           - {os: macos-26, name: file, checks: first-run failed-send, fake: none, kind: file}
-          - {os: macos-15, name: photo, checks: first-run failed-send, fake: none, kind: photo}
+          - {os: macos-26, name: long-chat, checks: first-run long-chat, fake: none, kind: file}
+          - {os: macos-26, name: relaunch, checks: first-run relaunch, fake: none, kind: file}
     name: ios ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
