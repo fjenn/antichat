@@ -69,7 +69,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {name: scripted, checks: none, fake: fake-setup chat-send chat-actions chat-composer}
+          - {name: failed-send, checks: first-run failed-send, fake: none}
+          - {name: long-chat, checks: first-run long-chat, fake: none}
+          - {name: relaunch, checks: first-run relaunch, fake: none}
     name: android ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
