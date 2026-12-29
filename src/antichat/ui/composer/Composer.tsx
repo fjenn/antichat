@@ -38,6 +38,7 @@ import {observer} from 'mobx-react';
 import {StyleSheet, useUnistyles} from 'react-native-unistyles';
 
 import {getPorts, usePort} from '../../adapters';
+import {usePortValue} from '../chat/usePortValue';
 import {currentBackend} from '../../adapters/backend';
 import type {DraftAttachment, SendInput} from '../../contracts';
 import {useT} from '../../locales';
@@ -133,7 +134,9 @@ export const Composer = observer(
     const sheet = useRef<SheetHandle>(null);
     const dictating = useDictating();
     const [text, setTextState] = useState(() => drafts.get(conversationId));
-    const [pastes, setPastes] = useState<PastedText[]>([]);
+    const [pastes, setPastesState] = useState(() =>
+      drafts.pastes(conversationId),
+    );
     const [focused, setFocused] = useState(false);
     const [hardwareKeyboard, setHardwareKeyboard] = useState(false);
     const [dockHeight, setDockHeight] = useState(0);
@@ -149,9 +152,9 @@ export const Composer = observer(
     const activeToolIds = usePort(ports.tools, port =>
       port.activeToolIds(conversationId),
     );
-    const deviceClass = usePort(ports.model, port => port.deviceClass);
+    const deviceClass = usePortValue(ports.model, port => port.deviceClass);
     const models = usePort(ports.model, port => port.models);
-    const activeModelId = usePort(ports.model, port => port.activeModelId);
+    const activeModelId = usePortValue(ports.model, port => port.activeModelId);
     const keyboardVisible = useKeyboardState(state => state.isVisible);
 
     const editing = chatUi.editing;
@@ -167,6 +170,13 @@ export const Composer = observer(
       },
       [conversationId],
     );
+
+    const setPastes = (next: PastedText[]) => {
+      setPastesState(next);
+      if (!chatUi.editing) {
+        drafts.setPastes(conversationId, next);
+      }
+    };
 
     useImperativeHandle(ref, () => ({
       focus: () => input.current?.focus(),
@@ -189,8 +199,11 @@ export const Composer = observer(
       const draft = drafts.get(conversationId);
       textRef.current = draft;
       setTextState(draft);
-      setPastes([]);
+      setPastesState(drafts.pastes(conversationId));
       keepInField.current = false;
+      // An edit that was open belongs to the other chat, and so does what
+      // stood in the field before it.
+      beforeEdit.current = null;
     }, [conversationId]);
 
     // Drafts are read from disk after the first frame.
@@ -205,6 +218,7 @@ export const Composer = observer(
               textRef.current = draft;
               setTextState(draft);
             }
+            setPastesState(drafts.pastes(shownFor.current));
           }
         })
         .catch(() => {});
@@ -214,9 +228,10 @@ export const Composer = observer(
     const editingId = editing?.messageId ?? null;
     useEffect(() => {
       if (editing) {
-        beforeEdit.current = textRef.current;
+        beforeEdit.current ??= textRef.current;
         textRef.current = editing.text;
         setTextState(editing.text);
+        setPastesState([]);
         keepInField.current = true;
         input.current?.focus();
       } else if (beforeEdit.current !== null) {
@@ -224,6 +239,7 @@ export const Composer = observer(
         beforeEdit.current = null;
         textRef.current = draft;
         setTextState(draft);
+        setPastesState(drafts.pastes(conversationId));
         keepInField.current = false;
       }
       // Only the message being edited matters here.
@@ -260,8 +276,8 @@ export const Composer = observer(
         );
         if (split) {
           haptics.selection();
-          setPastes(list => [
-            ...list,
+          setPastes([
+            ...pastes,
             {id: `paste-${Date.now()}`, text: split.pasted},
           ]);
           setText(split.text);
@@ -276,7 +292,7 @@ export const Composer = observer(
 
     const showInField = (paste: PastedText) => {
       keepInField.current = true;
-      setPastes(list => list.filter(item => item.id !== paste.id));
+      setPastes(pastes.filter(item => item.id !== paste.id));
       const current = textRef.current;
       setText(current ? `${current}\n${paste.text}` : paste.text);
     };
@@ -322,12 +338,8 @@ export const Composer = observer(
       if (editing) {
         const target = editing;
         const edited = composeMessage({text: textRef.current, pastes});
-        beforeEdit.current = null;
+        // The field goes back to the draft that waited.
         chatUi.cancelEdit();
-        textRef.current = '';
-        setTextState('');
-        setPastes([]);
-        keepInField.current = false;
         onEdit(target, edited);
         return;
       }
@@ -571,8 +583,8 @@ export const Composer = observer(
                       onSelect={id =>
                         id === 'show'
                           ? showInField(paste)
-                          : setPastes(list =>
-                              list.filter(item => item.id !== paste.id),
+                          : setPastes(
+                              pastes.filter(item => item.id !== paste.id),
                             )
                       }>
                       <View

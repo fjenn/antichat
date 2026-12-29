@@ -1,7 +1,8 @@
 /**
  * Jobs that run after a reply, while the phone is idle: the chat title (first
- * reply only), follow-up suggestions (class C and D), and an early summary so
- * the next send does not have to wait for one.
+ * reply only), follow-up suggestions (class C and D), an early summary so the
+ * next send does not have to wait for one, and last of all reading the chat
+ * back into the model's cache (`prime.ts`).
  *
  * `runPostTurn` is pure (everything injected) and is what the tests drive.
  * `installPostTurnHooks` binds it to the app's stores without touching an
@@ -21,12 +22,14 @@ import {getContextStateStore} from '../context/summaryStore';
 import {messageText} from '../context/tokenCounter';
 import {followUpsAllowed, generateFollowUps} from './followups';
 import {cleanForContext} from './hygiene';
+import {takeIdleModel} from './idleModel';
 import {familyProfile} from './modelFamily';
+import {primeNextTurn} from './prime';
 import {afterReplyQueue} from './afterReply';
 import {getLastSentRequest, resolveSeamRuntime} from './seam';
 import {withoutTurnContext} from './registry';
 import {generateTitle} from './title';
-import type {ChatMessage, RuntimeInfo} from './types';
+import type {ChatMessage, RuntimeInfo, ToolDefinition} from './types';
 
 export interface PostTurnInput {
   engine: CompletionEngine;
@@ -39,6 +42,8 @@ export interface PostTurnInput {
    * early compaction once a chat has been cut; defaults to `messages`.
    */
   fullMessages?: ChatMessage[];
+  /** The tools of that request: they take room in the prompt too. */
+  tools?: readonly ToolDefinition[];
   /** The assistant's finished reply. */
   reply: string;
   signal?: AbortSignal;
@@ -138,6 +143,7 @@ export async function runPostTurn(
       );
       const fit = await fitContext({
         messages: withReply,
+        tools: input.tools,
         budget,
         counter: runtime.tokenCounter,
         state,
@@ -190,9 +196,33 @@ export function installPostTurnHooks(
     order: 10,
     run: () => runAfterReply(options),
   });
+  const removePrime = afterReplyQueue.register({
+    id: 'prompt.prime',
+    order: 1000,
+    run: async () => {
+      await primeNextTurn();
+    },
+  });
   const stopWatching = watchReplies(options.idleDelayMs);
+  // The model is unloaded while the app is in the background: back in the
+  // chat its cache is empty.
+  let loaded = modelStore.context && modelStore.activeModelId;
+  const stopReloads = reaction(
+    () => modelStore.context,
+    context => {
+      const before = loaded;
+      loaded = context ? modelStore.activeModelId : before;
+      if (context && loaded === before) {
+        primeNextTurn().catch(error =>
+          console.warn('[antichat] reading the chat ahead failed', error),
+        );
+      }
+    },
+  );
   return () => {
     removeJob();
+    removePrime();
+    stopReloads();
     stopWatching();
   };
 }
@@ -233,7 +263,6 @@ export function watchReplies(delayMs: number = 400): () => void {
 }
 
 const UPSTREAM_PLACEHOLDER_TITLE = 'New Session';
-const YIELD_POLL_MS = 120;
 
 const firstUserText = (messages: ChatMessage[]): string => {
   const first = messages.find(message => message.role === 'user');
@@ -290,17 +319,10 @@ export async function runAfterReply(
   if (!reply.trim()) {
     return;
   }
-  const lease = modelStore.tryAcquireGeneration();
+  const lease = takeIdleModel();
   if (!lease) {
     return;
   }
-  // A new send queues behind this lease and flags `isStopping`. Give way at
-  // once: the user's message always beats a background job.
-  const yieldToUser = setInterval(() => {
-    if (chatSessionStore.isStopping) {
-      lease.abort();
-    }
-  }, YIELD_POLL_MS);
   try {
     const runtime = resolveSeamRuntime({signal: lease.signal});
     const result = await runPostTurn({
@@ -311,6 +333,7 @@ export async function runAfterReply(
       fullMessages: sent.prepared.meta.contextInput as
         | ChatMessage[]
         | undefined,
+      tools: sent.prepared.tools,
       reply,
       signal: lease.signal,
       ...options,
@@ -334,7 +357,6 @@ export async function runAfterReply(
       );
     }
   } finally {
-    clearInterval(yieldToUser);
     lease.end();
   }
 }

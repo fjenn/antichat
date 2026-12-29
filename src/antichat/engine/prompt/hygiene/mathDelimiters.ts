@@ -11,8 +11,11 @@
 const DISPLAY = /\\\[([\s\S]+?)\\\]/g;
 const INLINE = /\\\(([^\n]+?)\\\)/g;
 
+export const hasMathDelimiters = (text: string): boolean =>
+  text.includes('\\[') || text.includes('\\(');
+
 export function normalizeMathDelimiters(text: string): string {
-  if (!text.includes('\\[') && !text.includes('\\(')) {
+  if (!hasMathDelimiters(text)) {
     return text;
   }
   return text

@@ -56,8 +56,15 @@ const subscribe = (listener: () => void) => {
 };
 const read = () => pace;
 
-export const useScrollPace = (): ScrollPace =>
-  useSyncExternalStore(subscribe, read, read);
+const readNormal = (): ScrollPace => 'normal';
+
+/** `watching` false: this row no longer cares and is left alone. */
+export const useScrollPace = (watching: boolean = true): ScrollPace => {
+  const current = watching ? read : readNormal;
+  return useSyncExternalStore(subscribe, current, current);
+};
+
+export const isScrollCalm = (): boolean => pace === 'normal';
 
 const waiting: Array<() => void> = [];
 let draining = false;

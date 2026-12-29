@@ -4,6 +4,8 @@
  * entries (Settings > Voice), which win over the built-ins.
  */
 
+import {fold, mayContain} from '../../wordMatch';
+
 export interface PronunciationEntry {
   /** The written form, matched as a whole word. */
   word: string;
@@ -44,7 +46,15 @@ const base = (tag?: string) => (tag ?? '').toLowerCase().split(/[-_]/)[0]!;
 
 export class PronunciationLexicon {
   private user: PronunciationEntry[] = [];
-  private compiled: {pattern: RegExp; say: string; language?: string}[] = [];
+  private compiled: {
+    word: string;
+    source: string;
+    caseSensitive: boolean;
+    /** Built when the word is first read. */
+    pattern?: RegExp;
+    say: string;
+    language?: string;
+  }[] = [];
 
   constructor(
     user: readonly PronunciationEntry[] = [],
@@ -85,6 +95,17 @@ export class PronunciationLexicon {
     let out = text;
     for (const rule of this.compiled) {
       if (!rule.language || !lang || rule.language === lang) {
+        if (
+          rule.caseSensitive
+            ? !out.includes(rule.word)
+            : !mayContain(fold(out), rule.word)
+        ) {
+          continue;
+        }
+        rule.pattern ??= new RegExp(
+          rule.source,
+          rule.caseSensitive ? 'gu' : 'giu',
+        );
         out = out.replace(rule.pattern, rule.say);
       }
     }
@@ -107,17 +128,14 @@ export class PronunciationLexicon {
       }
       seen.add(key);
       rules.push({
-        pattern: new RegExp(
-          `(?<![\\p{L}\\p{N}])${escape(entry.word)}(?![\\p{L}\\p{N}])`,
-          entry.caseSensitive ? 'gu' : 'giu',
-        ),
+        word: entry.word,
+        source: `(?<![\\p{L}\\p{N}])${escape(entry.word)}(?![\\p{L}\\p{N}])`,
+        caseSensitive: entry.caseSensitive === true,
         say: entry.say,
         language: entry.language ? base(entry.language) : undefined,
       });
     }
     // Longer words first, so "APIs" is not caught by "API".
-    this.compiled = rules.sort(
-      (a, b) => b.pattern.source.length - a.pattern.source.length,
-    );
+    this.compiled = rules.sort((a, b) => b.source.length - a.source.length);
   }
 }

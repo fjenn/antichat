@@ -1141,7 +1141,7 @@ export class ModelEngine<C = unknown> implements ModelPort {
   }
 
   private async reconcileInstalled(): Promise<void> {
-    for (const model of this.catalog.models) {
+    const look = async (model: CatalogModel): Promise<boolean> => {
       const choice = this.choiceFor(model.id);
       // A model too large for this phone may still be on it (an older
       // reading, a restored backup): look for its weights so the store can
@@ -1150,15 +1150,20 @@ export class ModelEngine<C = unknown> implements ModelPort {
         choice?.files ??
         (this.device ? filesFor(model, this.device.gpu.backend, false) : []);
       if (files.length === 0) {
-        continue;
+        return false;
       }
       const verified = await Promise.all(
         files.map(file => this.backend.isVerified(file).catch(() => false)),
       );
-      if (verified.every(Boolean)) {
+      return verified.every(Boolean);
+    };
+    const models = this.catalog.models;
+    const found = await Promise.all(models.map(look));
+    models.forEach((model, i) => {
+      if (found[i]) {
         this.dispatch(model.id, {type: 'FOUND_ON_DISK'});
       }
-    }
+    });
   }
 
   private async removeFiles(modelId: string): Promise<void> {

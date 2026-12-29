@@ -165,6 +165,33 @@ const core: MigrationStep[] = [
       )`,
     ],
   },
+  {
+    // What upstream's rows of a chat looked like when the tree last took
+    // them in (`ConversationStore.syncAll`). Any write to the chat's own
+    // rows forgets it.
+    version: 2,
+    statements: [
+      `CREATE TABLE session_sync (
+        session_id TEXT PRIMARY KEY NOT NULL,
+        fingerprint TEXT NOT NULL
+      )`,
+      `CREATE TRIGGER nodes_sync_insert AFTER INSERT ON nodes BEGIN
+        DELETE FROM session_sync WHERE session_id = new.session_id;
+      END`,
+      `CREATE TRIGGER nodes_sync_update AFTER UPDATE ON nodes BEGIN
+        DELETE FROM session_sync WHERE session_id = new.session_id;
+      END`,
+      `CREATE TRIGGER nodes_sync_delete AFTER DELETE ON nodes BEGIN
+        DELETE FROM session_sync WHERE session_id = old.session_id;
+      END`,
+      `CREATE TRIGGER session_meta_sync_update AFTER UPDATE ON session_meta BEGIN
+        DELETE FROM session_sync WHERE session_id = new.session_id;
+      END`,
+      `CREATE TRIGGER session_meta_sync_delete AFTER DELETE ON session_meta BEGIN
+        DELETE FROM session_sync WHERE session_id = old.session_id;
+      END`,
+    ],
+  },
 ];
 
 const registry = new Map<string, MigrationStep[]>([['core', core]]);

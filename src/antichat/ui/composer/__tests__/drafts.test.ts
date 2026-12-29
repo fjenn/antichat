@@ -30,6 +30,22 @@ describe('drafts', () => {
     expect(second.get('a')).toBe('half a thought');
   });
 
+  it('keeps long pastes, also without a typed word', async () => {
+    const paste = {id: 'p1', text: 'long text'};
+    const first = new DraftStore();
+    first.setPastes('a', [paste]);
+    first.set('b', 'words');
+    jest.runAllTimers();
+    await Promise.resolve();
+    const second = new DraftStore();
+    await second.load();
+    expect(second.pastes('a')).toEqual([paste]);
+    expect(second.get('a')).toBe('');
+    expect(second.get('b')).toBe('words');
+    second.clear('a');
+    expect(second.pastes('a')).toEqual([]);
+  });
+
   it('forgets a draft that was sent', async () => {
     const drafts = new DraftStore();
     drafts.set('a', 'text');

@@ -17,7 +17,7 @@
  */
 import React from 'react';
 
-import {usePort} from '../../adapters';
+import {usePortValue} from '../chat/usePortValue';
 import type {VoicePort} from '../../engine/voice/port';
 import {IconButton} from '../primitives';
 import {DictationBar} from './DictationBar';
@@ -62,7 +62,7 @@ export const voiceUi = {
 
 /** True while the dictation bar stands in for the composer field. */
 export function useDictating(voice: VoicePort = port()): boolean {
-  return usePort(voice, p => p.dictation.status !== 'idle');
+  return usePortValue(voice, p => p.dictation.status !== 'idle');
 }
 
 /**
@@ -80,7 +80,7 @@ export function DictationButton({
   disabled?: boolean;
   testID?: string;
 }) {
-  const status = usePort(voice, p => p.dictation.status);
+  const status = usePortValue(voice, p => p.dictation.status);
   return (
     <IconButton
       testID={testID}

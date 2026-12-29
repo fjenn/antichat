@@ -162,6 +162,12 @@ export interface NewMeta {
   ext?: Record<string, any> | null;
 }
 
+/**
+ * Raise it when `syncInner`, `toPayload` or `payloadText` changes what the
+ * tree holds: every chat is then read once more.
+ */
+const SYNC_RULES = 1;
+
 export class ConversationStore {
   readonly db: Db;
   readonly upstream: UpstreamGateway;
@@ -237,13 +243,44 @@ export class ConversationStore {
     await this.syncAll();
   }
 
-  /** Reconciles every chat and forgets chats upstream no longer has. */
+  /**
+   * Reconciles every chat that changed since it was last reconciled here,
+   * and forgets chats upstream no longer has.
+   */
   syncAll(): Promise<void> {
     return this.write(async () => {
       const sessions = await this.upstream.listSessions();
       const known = new Set(sessions.map(session => session.id));
+      // Read before the messages: a change in between is seen next time.
+      const prints = await this.upstream.fingerprints?.().catch(() => null);
+      const synced = new Map(
+        prints
+          ? (
+              await this.db.all<{session_id: string; fingerprint: string}>(
+                'SELECT session_id, fingerprint FROM session_sync',
+              )
+            ).map(row => [row.session_id, row.fingerprint] as const)
+          : [],
+      );
       for (const session of sessions) {
-        await this.syncInner(session.id, session);
+        const print = JSON.stringify([
+          SYNC_RULES,
+          session.title,
+          session.pinned,
+          session.createdAt,
+          prints?.get(session.id) ?? '',
+        ]);
+        if (prints && synced.get(session.id) === print) {
+          continue;
+        }
+        const done = await this.syncInner(session.id, session);
+        if (prints && done) {
+          await this.db.run(
+            `INSERT INTO session_sync (session_id, fingerprint) VALUES (?, ?)
+             ON CONFLICT (session_id) DO UPDATE SET fingerprint = excluded.fingerprint`,
+            [session.id, print],
+          );
+        }
       }
       const metas = await this.db.all<{session_id: string}>(
         'SELECT session_id FROM session_meta',
@@ -258,7 +295,9 @@ export class ConversationStore {
 
   /** Folds what upstream wrote for one chat into the tree. */
   syncSession(sessionId: string): Promise<void> {
-    return this.write(() => this.syncInner(sessionId));
+    return this.write(async () => {
+      await this.syncInner(sessionId);
+    });
   }
 
   // ------------------------------------------------------------ reading
@@ -882,11 +921,16 @@ export class ConversationStore {
    *    upstream simply ends earlier, it deleted them one by one (a failed
    *    or withdrawn reply) and they go, unless other versions hang below.
    *    In every other case they are parked.
+   *
+   * False when the chat was left as it was (gone, temporary, being cut).
    */
-  private async syncInner(sessionId: string, known?: UpSession): Promise<void> {
+  private async syncInner(
+    sessionId: string,
+    known?: UpSession,
+  ): Promise<boolean> {
     const session = known ?? (await this.upstream.getSession(sessionId));
     if (!session) {
-      return;
+      return false;
     }
     let meta = await this.getMeta(sessionId);
     if (!meta) {
@@ -900,7 +944,7 @@ export class ConversationStore {
       meta = (await this.getMeta(sessionId))!;
     }
     if (meta.temporary) {
-      return;
+      return false;
     }
 
     const messages = await this.upstream.getMessages(sessionId);
@@ -910,7 +954,7 @@ export class ConversationStore {
         this.now() - pending.at < TRUNCATION_GRACE_MS &&
         messages.some(message => pending.upIds.has(message.id));
       if (unfinished) {
-        return;
+        return false;
       }
       this.truncating.delete(sessionId);
     }
@@ -1038,5 +1082,6 @@ export class ConversationStore {
         [session.title, leafId, updatedAt, pinnedAt, sessionId],
       );
     }
+    return true;
   }
 }

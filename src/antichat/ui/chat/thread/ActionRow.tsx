@@ -4,7 +4,8 @@ import {Pressable, View} from 'react-native';
 import Animated, {FadeIn, useReducedMotion} from 'react-native-reanimated';
 import {StyleSheet} from 'react-native-unistyles';
 
-import {getPorts, usePort} from '../../../adapters';
+import {getPorts} from '../../../adapters';
+import {usePortValue} from '../usePortValue';
 import type {ChatMessageView} from '../../../contracts';
 import {useT} from '../../../locales';
 import {
@@ -103,7 +104,7 @@ export const ActionRow = memo(function Actions({
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const speaking = usePort(
+  const speaking = usePortValue(
     getPorts().voice,
     voice =>
       voice.speech.status !== 'idle' && voice.speech.messageId === message.id,

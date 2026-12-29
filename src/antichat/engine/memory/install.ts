@@ -14,12 +14,14 @@
 import {reaction} from 'mobx';
 
 import {talentRegistry} from '../../../services/talents/TalentRegistry';
-import {chatSessionStore, modelStore} from '../../../store';
+import {chatSessionStore} from '../../../store';
 import {derivedText} from '../../../utils/chat';
 import {messageText} from '../context/tokenCounter';
 import {registerProjectMigrations} from '../projects/schema';
 import {afterReplyQueue} from '../prompt/afterReply';
+import {takeIdleModel} from '../prompt/idleModel';
 import {newestMessage, watchReplies} from '../prompt/postTurn';
+import {primeNextTurn} from '../prompt/prime';
 import {registerRequestProvider} from '../prompt/registry';
 import {getLastSentRequest, resolveSeamRuntime} from '../prompt/seam';
 import type {DeviceClass} from '../prompt/types';
@@ -48,30 +50,10 @@ export interface InstallOptions
   idleMs?: number;
 }
 
-const YIELD_POLL_MS = 120;
-
 /** The generation lease as a `ModelLease` that gives way to the user. */
 function acquireModel(): ModelLease | null {
-  const lease = modelStore.tryAcquireGeneration();
-  if (!lease) {
-    return null;
-  }
-  // A new send queues behind this lease and flags `isStopping`: step aside
-  // at once, the user's message always beats a background job.
-  const yieldToUser = setInterval(() => {
-    if (chatSessionStore.isStopping) {
-      lease.abort();
-    }
-  }, YIELD_POLL_MS);
-  return {
-    engine: lease.engine,
-    family: resolveSeamRuntime().family,
-    signal: lease.signal,
-    end: () => {
-      clearInterval(yieldToUser);
-      lease.end();
-    },
-  };
+  const lease = takeIdleModel();
+  return lease && {...lease, family: resolveSeamRuntime().family};
 }
 
 /**
@@ -165,7 +147,8 @@ export async function installMemoryEngine(
     }
     idleTimer = setTimeout(() => {
       if (!chatSessionStore.isGenerating) {
-        background(engine.idle());
+        // Its prompts take the chat's place in the model's cache.
+        background(engine.idle().then(primeNextTurn));
       }
     }, options.idleMs ?? 60_000);
   };

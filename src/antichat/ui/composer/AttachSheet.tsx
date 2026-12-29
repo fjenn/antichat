@@ -1,4 +1,4 @@
-import React, {forwardRef, useImperativeHandle, useRef} from 'react';
+import React, {forwardRef, memo, useImperativeHandle, useRef} from 'react';
 import {View} from 'react-native';
 import {observer} from 'mobx-react';
 import {StyleSheet} from 'react-native-unistyles';
@@ -12,6 +12,7 @@ import {
   PressableScale,
   Sheet,
   Text,
+  toast,
   type IconName,
   type SheetHandle,
 } from '../primitives';
@@ -19,6 +20,7 @@ import {openConnectorsScreen} from '../../app/navigate';
 import {V1} from '../../app/scope';
 import type {ToolView} from '../../contracts';
 import {s as connectorStrings} from '../connectors/strings';
+import {reasonFor} from '../files/words';
 import {TOOL_ICONS, toolName} from './toolKinds';
 import {
   locationSwitch,
@@ -54,8 +56,11 @@ export interface AttachSheetProps {
  * scope), the tools that can be switched on for the next message, and the
  * way to the apps (connectors).
  */
-export const AttachSheet = forwardRef<SheetHandle, AttachSheetProps>(
-  function Attach({conversationId, offline = false}, ref) {
+export const AttachSheet = memo(
+  forwardRef<SheetHandle, AttachSheetProps>(function Attach(
+    {conversationId, offline = false},
+    ref,
+  ) {
     const t = useT();
     const sheet = useRef<SheetHandle>(null);
     const {files, tools} = getPorts();
@@ -71,7 +76,29 @@ export const AttachSheet = forwardRef<SheetHandle, AttachSheetProps>(
 
     const pick = (source: PickSource) => {
       sheet.current?.dismiss().catch(() => {});
-      files.pick(conversationId, source).catch(() => {});
+      files
+        .pick(conversationId, source)
+        .then(added => {
+          // A file that stands in the composer shows its own reason.
+          const shown = files.drafts(conversationId);
+          const refused = added
+            .filter(draft => !shown.includes(draft))
+            .map(draft => reasonFor(draft, files.maxPerMessage))
+            .find(Boolean);
+          if (refused) {
+            toast.show({message: refused.why});
+          }
+        })
+        .catch(error =>
+          toast.show({
+            message: t(
+              error?.message === 'permission'
+                ? 'files.noAccess'
+                : 'errors.generic',
+            ),
+            kind: 'error',
+          }),
+        );
     };
 
     return (
@@ -150,7 +177,7 @@ export const AttachSheet = forwardRef<SheetHandle, AttachSheetProps>(
         </View>
       </Sheet>
     );
-  },
+  }),
 );
 
 /**

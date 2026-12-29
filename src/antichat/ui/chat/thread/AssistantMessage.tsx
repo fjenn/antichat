@@ -13,7 +13,7 @@ import {useThreadActions} from './actions';
 import {AnswerMarkdown} from './AnswerMarkdown';
 import {FollowUps} from './FollowUps';
 import {ReasoningRow} from './ReasoningRow';
-import {typesetSoon, useScrollPace} from './scrollPace';
+import {isScrollCalm, typesetSoon, useScrollPace} from './scrollPace';
 import {PendingDot, PulsingText} from './StatusBits';
 import type {ThreadRow} from './ThreadController';
 import {useRunningTool, useWriting} from './toolActivity';
@@ -39,10 +39,10 @@ export const AssistantMessage = memo(function Answer({
   // Typesetting an answer is the costly part of mounting a row. While the
   // list is flung, a row that enters shows the bare text in the space the
   // answer took before; the real thing follows when the scroll slows down.
-  const pace = useScrollPace();
-  const tool = useRunningTool();
-  const writing = useWriting();
-  const [typeset, setTypeset] = useState(live || pace === 'normal');
+  const [typeset, setTypeset] = useState(() => live || isScrollCalm());
+  const pace = useScrollPace(!typeset);
+  const tool = useRunningTool(live);
+  const writing = useWriting(live);
   useEffect(() => {
     if (pace === 'normal' && !typeset) {
       return typesetSoon(() => setTypeset(true));

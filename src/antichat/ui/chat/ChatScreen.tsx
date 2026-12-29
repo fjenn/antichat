@@ -27,6 +27,7 @@ import {useT} from '../../locales';
 import {shellSession} from '../../app/session';
 import {isDevBuild} from '../../spike-ui/launch';
 import {Composer, type ComposerHandle} from '../composer/Composer';
+import {drafts} from '../composer/drafts';
 import {EdgeFade, haptics, toast} from '../primitives';
 import {AutoRunner} from './AutoRunner';
 import {offlineChats} from '../../engine/offline';
@@ -129,8 +130,8 @@ export const ChatScreen = observer(function Chat() {
     async (input: SendInput) => {
       // The answer gets the screen; the keyboard comes back when asked for.
       KeyboardController.dismiss().catch(() => {});
+      const target = shellSession.activeConversationId;
       try {
-        const target = shellSession.activeConversationId;
         // A new offline chat: its id comes with the first message, and the
         // request seam claims it before anything is sent.
         const startOffline = !target && chatUi.offlineNext;
@@ -153,8 +154,12 @@ export const ChatScreen = observer(function Chat() {
           shellSession.open(result.conversationId);
         }
       } catch {
-        // Nothing was sent: the words go back into the field.
-        composer.current?.setText(input.text);
+        // Nothing was sent: the words go back to the chat they came from.
+        if (shellSession.activeConversationId === target) {
+          composer.current?.setText(input.text);
+        } else {
+          drafts.set(target, input.text);
+        }
         toast.show({message: t('errors.send'), kind: 'error'});
       }
     },
@@ -178,7 +183,12 @@ export const ChatScreen = observer(function Chat() {
           text,
           thinking: chatUi.effort === 'think',
         })
-        .catch(() => toast.show({message: t('errors.send'), kind: 'error'}));
+        .catch(() => {
+          if (shellSession.activeConversationId === target.conversationId) {
+            chatUi.startEdit({...target, text});
+          }
+          toast.show({message: t('errors.send'), kind: 'error'});
+        });
     },
     [ports, t],
   );
