@@ -54,6 +54,7 @@ import {
 import {ed25519Verifier} from '../engine/models/catalog/signature';
 import {CatalogStore, FetchText} from '../engine/models/catalog/store';
 import type {Catalog, CatalogFile} from '../engine/models/catalog/types';
+import {readFreeStorageBytes} from '../engine/models/device/freeStorage';
 import {readDeviceSnapshot} from '../engine/models/device/probe';
 import type {DeviceSnapshot} from '../engine/models/device/types';
 import {
@@ -395,11 +396,7 @@ export class PocketPalModelBackend implements ModelBackend<LoadedContext> {
   }
 
   async freeStorageBytes(): Promise<number | null> {
-    try {
-      return await DeviceInfo.getFreeDiskStorage();
-    } catch {
-      return null;
-    }
+    return readFreeStorageBytes();
   }
 
   /**

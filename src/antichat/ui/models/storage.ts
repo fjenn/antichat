@@ -3,6 +3,7 @@
  * take, and what is free on the phone.
  */
 import type {ModelView} from '../../contracts';
+import {readFreeStorageBytes} from '../../engine/models/device/freeStorage';
 import {isInstalled} from './naming';
 
 export interface StorageProbe {
@@ -87,7 +88,7 @@ export function phoneStorageProbe(): StorageProbe {
     }
   };
   return {
-    freeBytes: () => DeviceInfo.getFreeDiskStorage(),
+    freeBytes: async () => (await readFreeStorageBytes()) ?? 0,
     totalBytes: () => DeviceInfo.getTotalDiskCapacity(),
     chatBytes: async () => {
       const dirs = [
